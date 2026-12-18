@@ -37,6 +37,8 @@ export const I18N_KEYS = {
   AUTH_INVALID: 'auth.invalid_credentials',
   AUTH_EMAIL_TAKEN: 'auth.email_taken',
   AUTH_TENANT_REQUIRED: 'auth.tenant_required',
+  AUTH_ADMIN_ACCESS_DENIED: 'auth.admin_access_denied',
+  AUTH_APP_ACCESS_DENIED: 'auth.app_access_denied',
   AUTH_HAVE_ACCOUNT: 'auth.have_account',
   AUTH_NO_ACCOUNT: 'auth.no_account',
   DASHBOARD_TITLE: 'dashboard.title',

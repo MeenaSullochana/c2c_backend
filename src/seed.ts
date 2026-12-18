@@ -1,16 +1,19 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import {
-  PERMISSIONS,
+  DEFAULT_ORG_ROLE_PERMISSIONS,
+  ORG_ROLE_LABELS,
+  ORG_ROLE_SCOPE,
+  ORG_ROLES,
   ROLE_KEYS,
-  TENANT_ADMIN_PERMISSIONS,
-  TENANT_MEMBER_PERMISSIONS,
   TENANT_OWNER_PERMISSIONS,
+  type OrgRole,
 } from './shared';
 import { connectDb } from './db';
-import { TenantModel, UserModel } from './models';
-import { seedRichDemo } from './seed-rich';
+import { AuditLogModel, RefreshTokenModel, TenantModel, UserModel } from './models';
 import {
+  AnnouncementModel,
+  AttendanceModel,
   BankModel,
   BranchModel,
   CityModel,
@@ -18,681 +21,604 @@ import {
   DepartmentModel,
   DesignationModel,
   EmployeeModel,
+  EnquiryModel,
   LeadFollowUpModel,
   LeadModel,
   LeaveRequestModel,
   LeaveTypeModel,
   HrmRoleModel,
+  PayslipModel,
   StateModel,
+  WorkHistoryModel,
 } from './models-business';
 
 const DEMO_PASSWORD = 'Password123!';
+type Id = mongoose.Types.ObjectId;
+
+const ROLE_DESCRIPTIONS: Record<OrgRole, string> = {
+  BUSINESS_HEAD: 'Company-wide business head (app)',
+  REGIONAL_HEAD: 'State / regional head (app)',
+  AREA_HEAD: 'City / area head (app)',
+  BRANCH_MANAGER: 'Owns one branch (app)',
+  SALES_MANAGER: 'Sales desk under a branch (app)',
+  ACQUISITION_MANAGER: 'Field acquisition — own leads (app)',
+};
+
+const BRANCHES = [
+  { code: 'VDP', name: 'Vadapalani', city: 'Chennai', state: 'TN', address: 'Vadapalani Main Road' },
+  { code: 'ASH', name: 'Ashok Nagar', city: 'Chennai', state: 'TN', address: '10th Avenue' },
+  { code: 'DGL', name: 'Dindigul Main', city: 'Dindigul', state: 'TN', address: 'Salai Road' },
+  { code: 'CBE', name: 'Coimbatore Central', city: 'Coimbatore', state: 'TN', address: 'DB Road' },
+  { code: 'VJA', name: 'Vijayawada Sales', city: 'Vijayawada', state: 'AP', address: 'MG Road' },
+  { code: 'BLR', name: 'Bengaluru Sales', city: 'Bengaluru', state: 'KA', address: 'MG Road' },
+] as const;
+
+async function wipeAllData() {
+  const collections = [
+    TenantModel,
+    UserModel,
+    RefreshTokenModel,
+    AuditLogModel,
+    CountryModel,
+    StateModel,
+    CityModel,
+    BranchModel,
+    DepartmentModel,
+    DesignationModel,
+    HrmRoleModel,
+    EmployeeModel,
+    LeaveTypeModel,
+    LeaveRequestModel,
+    AttendanceModel,
+    LeadModel,
+    LeadFollowUpModel,
+    PayslipModel,
+    WorkHistoryModel,
+    BankModel,
+    EnquiryModel,
+    AnnouncementModel,
+  ];
+  for (const model of collections) {
+    await model.deleteMany({});
+  }
+  console.log('Cleared all collections');
+}
+
+async function createLoginUser(input: {
+  tenantId: Id;
+  email: string;
+  firstName: string;
+  lastName: string;
+  orgRole: OrgRole;
+  employeeId: Id;
+  passwordHash: string;
+}) {
+  await UserModel.create({
+    tenantId: input.tenantId,
+    email: input.email,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    roleKeys: [ROLE_KEYS.TENANT_MEMBER],
+    permissions: [...DEFAULT_ORG_ROLE_PERMISSIONS[input.orgRole]],
+    accessScope: ORG_ROLE_SCOPE[input.orgRole],
+    employeeId: input.employeeId,
+    status: 'ACTIVE',
+    locale: 'en',
+    passwordHash: input.passwordHash,
+  });
+}
+
+async function createEmployee(input: {
+  tenantId: Id;
+  code: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  branchId: Id;
+  departmentId: Id;
+  designationId: Id;
+  orgRole: OrgRole;
+  roleId: Id;
+  managerId?: Id;
+  supervisorId?: Id;
+  scopeStateId?: Id;
+  scopeCityId?: Id;
+}) {
+  return EmployeeModel.create({
+    tenantId: input.tenantId,
+    employeeCode: input.code,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    email: input.email,
+    phone: input.phone,
+    branchId: input.branchId,
+    departmentId: input.departmentId,
+    designationId: input.designationId,
+    orgRole: input.orgRole,
+    roleId: input.roleId,
+    managerId: input.managerId,
+    supervisorId: input.supervisorId,
+    scopeStateId: input.scopeStateId,
+    scopeCityId: input.scopeCityId,
+    joiningDate: new Date('2024-01-15'),
+    dateOfBirth: new Date('1990-06-01'),
+    status: 'ACTIVE',
+  });
+}
 
 async function main() {
   await connectDb();
   console.log('Connected to MongoDB database c2c');
+  await wipeAllData();
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const tenant = await TenantModel.create({
+    name: 'MoneyZone',
+    slug: 'acme-hr',
+    status: 'ACTIVE',
+    locale: 'en',
+    brandName: 'MoneyZone',
+    tagline: 'Financial Services',
+    logoUrl: '/moneyzone-logo.png',
+    supportEmail: 'hello@moneyzone.test',
+    supportPhone: '+91 44 4000 1200',
+    address: 'Chennai HQ',
+  });
 
-  const acme = await TenantModel.findOneAndUpdate(
-    { slug: 'acme-hr' },
-    {
-      $set: {
-        name: 'MoneyZone',
-        slug: 'acme-hr',
-        status: 'ACTIVE',
-        locale: 'en',
-        brandName: 'MoneyZone',
-        tagline: 'Financial Services',
-        logoUrl: '/moneyzone-logo.png',
-        supportEmail: 'hello@moneyzone.test',
-        supportPhone: '+91 44 4000 1200',
-        address: 'Chennai HQ',
-      },
-    },
-    { upsert: true, new: true },
-  );
-  const nimbus = await TenantModel.findOneAndUpdate(
-    { slug: 'nimbus-leads' },
-    {
-      $set: {
-        name: 'MoneyZone Nimbus',
-        slug: 'nimbus-leads',
-        status: 'ACTIVE',
-        locale: 'en',
-        brandName: 'MoneyZone',
-        tagline: 'Financial Services',
-        logoUrl: '/moneyzone-logo.png',
-        supportEmail: 'nimbus@moneyzone.test',
-        supportPhone: '+91 80 4000 2200',
-        address: 'Bengaluru Sales',
-      },
-    },
-    { upsert: true, new: true },
-  );
+  await UserModel.create({
+    tenantId: tenant._id,
+    email: 'owner@acme.test',
+    firstName: 'Super',
+    lastName: 'Admin',
+    roleKeys: [ROLE_KEYS.TENANT_OWNER],
+    permissions: [...TENANT_OWNER_PERMISSIONS],
+    accessScope: 'ALL',
+    status: 'ACTIVE',
+    locale: 'en',
+    passwordHash,
+  });
 
-  const users = [
-    {
-      tenantId: acme._id,
-      email: 'owner@acme.test',
-      firstName: 'Asha',
-      lastName: 'Iyer',
-      roleKeys: [ROLE_KEYS.TENANT_OWNER],
-      permissions: [...TENANT_OWNER_PERMISSIONS],
-      accessScope: 'ALL',
-    },
-    {
-      tenantId: acme._id,
-      email: 'admin@acme.test',
-      firstName: 'Rahul',
-      lastName: 'Menon',
-      roleKeys: [ROLE_KEYS.TENANT_ADMIN],
-      permissions: [...TENANT_ADMIN_PERMISSIONS],
-      accessScope: 'ALL',
-    },
-    {
-      tenantId: acme._id,
-      email: 'member@acme.test',
-      firstName: 'Priya',
-      lastName: 'Nair',
-      roleKeys: [ROLE_KEYS.TENANT_MEMBER],
-      permissions: [...TENANT_MEMBER_PERMISSIONS],
-    },
-    {
-      tenantId: nimbus._id,
-      email: 'owner@nimbus.test',
-      firstName: 'Omar',
-      lastName: 'Khan',
-      roleKeys: [ROLE_KEYS.TENANT_OWNER],
-      permissions: [...TENANT_OWNER_PERMISSIONS],
-    },
-    {
-      tenantId: nimbus._id,
-      email: 'sales@nimbus.test',
-      firstName: 'Lina',
-      lastName: 'George',
-      roleKeys: [ROLE_KEYS.TENANT_ADMIN],
-      permissions: [...TENANT_ADMIN_PERMISSIONS],
-    },
-    {
-      tenantId: acme._id,
-      email: 'chennai.manager@acme.test',
-      firstName: 'Kavya',
-      lastName: 'Raman',
-      roleKeys: [ROLE_KEYS.TENANT_MEMBER],
-      permissions: [
-        PERMISSIONS.TENANT_VIEW,
-        PERMISSIONS.LEAD_VIEW,
-        PERMISSIONS.LEAD_CREATE,
-        PERMISSIONS.LEAD_UPDATE,
-        PERMISSIONS.LEAD_IMPORT,
-        PERMISSIONS.HRM_EMPLOYEE_VIEW,
-        PERMISSIONS.HRM_ATTENDANCE_VIEW,
-        PERMISSIONS.HRM_LEAVE_VIEW,
-        PERMISSIONS.LOCATION_VIEW,
-        PERMISSIONS.BRANCH_VIEW,
-      ],
-      accessScope: 'BRANCH',
-    },
-    {
-      tenantId: acme._id,
-      email: 'chennai.staff@acme.test',
-      firstName: 'Meera',
-      lastName: 'Das',
-      roleKeys: [ROLE_KEYS.TENANT_MEMBER],
-      permissions: [
-        PERMISSIONS.TENANT_VIEW,
-        PERMISSIONS.LEAD_VIEW,
-        PERMISSIONS.LEAD_CREATE,
-        PERMISSIONS.LEAD_UPDATE,
-      ],
-      accessScope: 'SELF',
-    },
-  ];
+  const india = await CountryModel.create({
+    tenantId: tenant._id,
+    code: 'IN',
+    name: 'India',
+    status: 'ACTIVE',
+  });
 
-  for (const user of users) {
-    await UserModel.findOneAndUpdate(
-      { tenantId: user.tenantId, email: user.email },
-      { $set: { ...user, status: 'ACTIVE', locale: 'en', passwordHash } },
-      { upsert: true, new: true },
-    );
+  const stateDocs = {
+    TN: await StateModel.create({
+      tenantId: tenant._id,
+      countryId: india._id,
+      code: 'TN',
+      name: 'Tamil Nadu',
+      status: 'ACTIVE',
+    }),
+    AP: await StateModel.create({
+      tenantId: tenant._id,
+      countryId: india._id,
+      code: 'AP',
+      name: 'Andhra Pradesh',
+      status: 'ACTIVE',
+    }),
+    KA: await StateModel.create({
+      tenantId: tenant._id,
+      countryId: india._id,
+      code: 'KA',
+      name: 'Karnataka',
+      status: 'ACTIVE',
+    }),
+  };
+
+  const cityNames = [...new Set(BRANCHES.map((b) => b.city))];
+  const cityDocs = new Map<string, { _id: Id; stateCode: keyof typeof stateDocs }>();
+  for (const cityName of cityNames) {
+    const branchMeta = BRANCHES.find((b) => b.city === cityName)!;
+    const state = stateDocs[branchMeta.state];
+    const city = await CityModel.create({
+      tenantId: tenant._id,
+      stateId: state._id,
+      name: cityName,
+      status: 'ACTIVE',
+    });
+    cityDocs.set(cityName, { _id: city._id as Id, stateCode: branchMeta.state });
   }
 
-  await seedWorkspace(acme._id, 'acme');
-  await seedWorkspace(nimbus._id, 'nimbus');
-  await seedBanks(acme._id);
-  await seedBanks(nimbus._id);
-  const rich = await seedRichDemo(acme._id, passwordHash);
+  const branchDocs: Array<{
+    code: string;
+    name: string;
+    branchId: Id;
+    cityId: Id;
+    stateId: Id;
+    stateCode: keyof typeof stateDocs;
+    cityName: string;
+  }> = [];
 
-  const chennaiManagerEmp = await EmployeeModel.findOne({
-    tenantId: acme._id,
-    employeeCode: 'ACME-CHN-M1',
-  }).exec();
-  const chennaiStaffEmp = await EmployeeModel.findOne({
-    tenantId: acme._id,
-    employeeCode: 'ACME-CHN-E1',
-  }).exec();
-  if (chennaiManagerEmp) {
-    await UserModel.updateOne(
-      { tenantId: acme._id, email: 'chennai.manager@acme.test' },
-      { $set: { employeeId: chennaiManagerEmp._id, accessScope: 'BRANCH' } },
-    );
-  }
-  if (chennaiStaffEmp) {
-    await UserModel.updateOne(
-      { tenantId: acme._id, email: 'chennai.staff@acme.test' },
-      { $set: { employeeId: chennaiStaffEmp._id, accessScope: 'SELF' } },
-    );
+  for (const item of BRANCHES) {
+    const city = cityDocs.get(item.city)!;
+    const state = stateDocs[item.state];
+    const branch = await BranchModel.create({
+      tenantId: tenant._id,
+      cityId: city._id,
+      code: item.code,
+      name: item.name,
+      address: item.address,
+      status: 'ACTIVE',
+    });
+    branchDocs.push({
+      code: item.code,
+      name: item.name,
+      branchId: branch._id as Id,
+      cityId: city._id,
+      stateId: state._id as Id,
+      stateCode: item.state,
+      cityName: item.city,
+    });
   }
 
-  console.log('Seeded workspaces: acme-hr, nimbus-leads');
-  console.log(`Rich demo: ${rich.branches} branches, ${rich.teams} teams, ${rich.logins} logins`);
-  console.log('Demo password for ALL seeded users: Password123!');
-  console.log('--- MoneyZone (tenant slug: acme-hr) ---');
-  console.log('owner@acme.test          | Owner / ALL');
-  console.log('admin@acme.test          | Admin / ALL');
-  console.log('member@acme.test         | Member');
-  console.log('chennai.manager@acme.test| Branch scope');
-  console.log('chennai.staff@acme.test  | Self scope');
-  console.log('tn.regional@acme.test    | State (TN)');
-  console.log('chennai.location@acme.test | City (Chennai)');
-  console.log('Per branch (vdp,ash,dgl,cbe,vja,koc,blr): {code}.head|sales|exec|accounts@acme.test');
-  console.log('Vadapalani aliases: vadapalani.head|sales|exec|accounts@acme.test');
-  console.log('--- Nimbus (tenant slug: nimbus-leads) ---');
-  console.log('owner@nimbus.test | sales@nimbus.test');
-  console.log('Banks seeded: HDFC, ICICI, SBI, AXIS, KOTAK');
+  const department = await DepartmentModel.create({
+    tenantId: tenant._id,
+    code: 'SALES',
+    name: 'Sales',
+  });
+  const designation = await DesignationModel.create({
+    tenantId: tenant._id,
+    code: 'GEN',
+    name: 'General',
+  });
+  await LeaveTypeModel.create({
+    tenantId: tenant._id,
+    name: 'Casual Leave',
+    daysAllowed: 12,
+  });
+  await LeaveTypeModel.create({
+    tenantId: tenant._id,
+    name: 'Sick Leave',
+    daysAllowed: 8,
+  });
+
+  for (const bank of [
+    { name: 'HDFC Bank', code: 'HDFC' },
+    { name: 'ICICI Bank', code: 'ICICI' },
+    { name: 'SBI', code: 'SBI' },
+    { name: 'Axis Bank', code: 'AXIS' },
+    { name: 'Kotak Mahindra Bank', code: 'KOTAK' },
+  ]) {
+    await BankModel.create({
+      tenantId: tenant._id,
+      name: bank.name,
+      code: bank.code,
+      logoUrl: '',
+      status: 'ACTIVE',
+    });
+  }
+
+  const roleByOrg = new Map<OrgRole, Id>();
+  for (const orgRole of ORG_ROLES) {
+    const role = await HrmRoleModel.create({
+      tenantId: tenant._id,
+      name: ORG_ROLE_LABELS[orgRole],
+      key: orgRole.toLowerCase().replace(/_/g, '-'),
+      description: ROLE_DESCRIPTIONS[orgRole],
+      minAge: 18,
+      orgRole,
+      permissions: [...DEFAULT_ORG_ROLE_PERMISSIONS[orgRole]],
+    });
+    roleByOrg.set(orgRole, role._id as Id);
+    console.log(`  role ${orgRole} · ${ORG_ROLE_SCOPE[orgRole]}`);
+  }
+
+  const homeBranch = branchDocs[0];
+  let phoneSeq = 9000001000;
+
+  // 1) Business Head (company-wide) — home branch for payroll/attendance attachment
+  const businessHead = await createEmployee({
+    tenantId: tenant._id,
+    code: 'MZ-BH-01',
+    firstName: 'Bala',
+    lastName: 'Business',
+    email: 'business.head@acme.test',
+    phone: String(++phoneSeq),
+    branchId: homeBranch.branchId,
+    departmentId: department._id as Id,
+    designationId: designation._id as Id,
+    orgRole: 'BUSINESS_HEAD',
+    roleId: roleByOrg.get('BUSINESS_HEAD')!,
+  });
+  await createLoginUser({
+    tenantId: tenant._id,
+    email: 'business.head@acme.test',
+    firstName: 'Bala',
+    lastName: 'Business',
+    orgRole: 'BUSINESS_HEAD',
+    employeeId: businessHead._id as Id,
+    passwordHash,
+  });
+
+  // 2) Regional Head per state
+  const regionalByState = new Map<string, Id>();
+  for (const [stateCode, state] of Object.entries(stateDocs)) {
+    const home = branchDocs.find((b) => b.stateCode === stateCode) ?? homeBranch;
+    const email = `${stateCode.toLowerCase()}.regional@acme.test`;
+    const emp = await createEmployee({
+      tenantId: tenant._id,
+      code: `MZ-${stateCode}-RH`,
+      firstName: `${stateCode} Regional`,
+      lastName: 'Head',
+      email,
+      phone: String(++phoneSeq),
+      branchId: home.branchId,
+      departmentId: department._id as Id,
+      designationId: designation._id as Id,
+      orgRole: 'REGIONAL_HEAD',
+      roleId: roleByOrg.get('REGIONAL_HEAD')!,
+      managerId: businessHead._id as Id,
+      scopeStateId: state._id as Id,
+    });
+    regionalByState.set(stateCode, emp._id as Id);
+    await createLoginUser({
+      tenantId: tenant._id,
+      email,
+      firstName: `${stateCode} Regional`,
+      lastName: 'Head',
+      orgRole: 'REGIONAL_HEAD',
+      employeeId: emp._id as Id,
+      passwordHash,
+    });
+    console.log(`  login ${email} · REGIONAL_HEAD · ${stateCode}`);
+  }
+
+  // 3) Area Head per city
+  const areaByCity = new Map<string, Id>();
+  for (const [cityName, city] of cityDocs.entries()) {
+    const home = branchDocs.find((b) => b.cityName === cityName) ?? homeBranch;
+    const slug = cityName.toLowerCase().replace(/\s+/g, '');
+    const email = `${slug}.area@acme.test`;
+    const emp = await createEmployee({
+      tenantId: tenant._id,
+      code: `MZ-${slug.slice(0, 6).toUpperCase()}-AH`,
+      firstName: cityName,
+      lastName: 'Area',
+      email,
+      phone: String(++phoneSeq),
+      branchId: home.branchId,
+      departmentId: department._id as Id,
+      designationId: designation._id as Id,
+      orgRole: 'AREA_HEAD',
+      roleId: roleByOrg.get('AREA_HEAD')!,
+      managerId: regionalByState.get(city.stateCode),
+      scopeCityId: city._id,
+    });
+    areaByCity.set(cityName, emp._id as Id);
+    await createLoginUser({
+      tenantId: tenant._id,
+      email,
+      firstName: cityName,
+      lastName: 'Area',
+      orgRole: 'AREA_HEAD',
+      employeeId: emp._id as Id,
+      passwordHash,
+    });
+    console.log(`  login ${email} · AREA_HEAD · ${cityName}`);
+  }
+
+  // 4) Per branch: Branch Manager + Sales Manager + 2 Acquisition Managers
+  let loginCount = 1 + regionalByState.size + areaByCity.size; // business head already counted
+  for (const [index, b] of branchDocs.entries()) {
+    const code = b.code.toLowerCase();
+    const areaHeadId = areaByCity.get(b.cityName);
+    const firstNames = ['Kavya', 'Arun', 'Meena', 'Vikram', 'Priya', 'Nikhil'];
+
+    const branchManager = await createEmployee({
+      tenantId: tenant._id,
+      code: `MZ-${b.code}-BM`,
+      firstName: firstNames[index] ?? `BM${index + 1}`,
+      lastName: b.name.replace(/\s+/g, ''),
+      email: `${code}.bm@acme.test`,
+      phone: String(++phoneSeq),
+      branchId: b.branchId,
+      departmentId: department._id as Id,
+      designationId: designation._id as Id,
+      orgRole: 'BRANCH_MANAGER',
+      roleId: roleByOrg.get('BRANCH_MANAGER')!,
+      managerId: areaHeadId,
+    });
+    await createLoginUser({
+      tenantId: tenant._id,
+      email: `${code}.bm@acme.test`,
+      firstName: firstNames[index] ?? `BM${index + 1}`,
+      lastName: b.name.replace(/\s+/g, ''),
+      orgRole: 'BRANCH_MANAGER',
+      employeeId: branchManager._id as Id,
+      passwordHash,
+    });
+
+    const salesManager = await createEmployee({
+      tenantId: tenant._id,
+      code: `MZ-${b.code}-SM`,
+      firstName: ['Ram', 'Sana', 'Dev', 'Anu', 'Hari', 'Omar'][index] ?? `SM${index + 1}`,
+      lastName: 'Sales',
+      email: `${code}.sm@acme.test`,
+      phone: String(++phoneSeq),
+      branchId: b.branchId,
+      departmentId: department._id as Id,
+      designationId: designation._id as Id,
+      orgRole: 'SALES_MANAGER',
+      roleId: roleByOrg.get('SALES_MANAGER')!,
+      managerId: branchManager._id as Id,
+    });
+    await createLoginUser({
+      tenantId: tenant._id,
+      email: `${code}.sm@acme.test`,
+      firstName: ['Ram', 'Sana', 'Dev', 'Anu', 'Hari', 'Omar'][index] ?? `SM${index + 1}`,
+      lastName: 'Sales',
+      orgRole: 'SALES_MANAGER',
+      employeeId: salesManager._id as Id,
+      passwordHash,
+    });
+
+    for (const amIndex of [1, 2]) {
+      const amEmail = `${code}.am${amIndex}@acme.test`;
+      const am = await createEmployee({
+        tenantId: tenant._id,
+        code: `MZ-${b.code}-AM${amIndex}`,
+        firstName: amIndex === 1 ? 'Meera' : 'Karthik',
+        lastName: `${b.code}AM${amIndex}`,
+        email: amEmail,
+        phone: String(++phoneSeq),
+        branchId: b.branchId,
+        departmentId: department._id as Id,
+        designationId: designation._id as Id,
+        orgRole: 'ACQUISITION_MANAGER',
+        roleId: roleByOrg.get('ACQUISITION_MANAGER')!,
+        managerId: branchManager._id as Id,
+        supervisorId: salesManager._id as Id,
+      });
+      await createLoginUser({
+        tenantId: tenant._id,
+        email: amEmail,
+        firstName: amIndex === 1 ? 'Meera' : 'Karthik',
+        lastName: `${b.code}AM${amIndex}`,
+        orgRole: 'ACQUISITION_MANAGER',
+        employeeId: am._id as Id,
+        passwordHash,
+      });
+
+      // Demo lead owned by each acquisition manager
+      await LeadModel.create({
+        tenantId: tenant._id,
+        name: `Lead ${b.code} ${amIndex}`,
+        phone: `98${String(phoneSeq).slice(-8)}`,
+        email: `lead.${code}.${amIndex}@demo.test`,
+        source: 'MANUAL',
+        loanType: amIndex === 1 ? 'PL' : 'BL',
+        loanAmount: 250000 * amIndex,
+        status: 'NOT_CALLED',
+        notes: `Demo lead for ${b.name}`,
+        assignedEmployeeId: am._id,
+        countryId: india._id,
+        stateId: b.stateId,
+        cityId: b.cityId,
+        branchId: b.branchId,
+      });
+    }
+
+    loginCount += 4;
+    console.log(
+      `  branch ${b.code} (${b.name}): BM + SM + AM1 + AM2 → ${code}.bm|sm|am1|am2@acme.test`,
+    );
+
+    // Friendly aliases for Vadapalani (primary demo branch)
+    if (b.code === 'VDP') {
+      await UserModel.findOneAndUpdate(
+        { tenantId: tenant._id, email: 'branch.manager@acme.test' },
+        {
+          $set: {
+            firstName: firstNames[0],
+            lastName: 'Vadapalani',
+            roleKeys: [ROLE_KEYS.TENANT_MEMBER],
+            permissions: [...DEFAULT_ORG_ROLE_PERMISSIONS.BRANCH_MANAGER],
+            accessScope: 'BRANCH',
+            employeeId: branchManager._id,
+            status: 'ACTIVE',
+            locale: 'en',
+            passwordHash,
+          },
+        },
+        { upsert: true },
+      );
+      await UserModel.findOneAndUpdate(
+        { tenantId: tenant._id, email: 'sales.manager@acme.test' },
+        {
+          $set: {
+            firstName: 'Ram',
+            lastName: 'Sales',
+            roleKeys: [ROLE_KEYS.TENANT_MEMBER],
+            permissions: [...DEFAULT_ORG_ROLE_PERMISSIONS.SALES_MANAGER],
+            accessScope: 'TEAM',
+            employeeId: salesManager._id,
+            status: 'ACTIVE',
+            locale: 'en',
+            passwordHash,
+          },
+        },
+        { upsert: true },
+      );
+      await UserModel.findOneAndUpdate(
+        { tenantId: tenant._id, email: 'acquisition.manager@acme.test' },
+        {
+          $set: {
+            firstName: 'Meera',
+            lastName: 'Acquire',
+            roleKeys: [ROLE_KEYS.TENANT_MEMBER],
+            permissions: [...DEFAULT_ORG_ROLE_PERMISSIONS.ACQUISITION_MANAGER],
+            accessScope: 'SELF',
+            employeeId: (
+              await EmployeeModel.findOne({ tenantId: tenant._id, employeeCode: 'MZ-VDP-AM1' }).exec()
+            )?._id,
+            status: 'ACTIVE',
+            locale: 'en',
+            passwordHash,
+          },
+        },
+        { upsert: true },
+      );
+      await UserModel.findOneAndUpdate(
+        { tenantId: tenant._id, email: 'area.head@acme.test' },
+        {
+          $set: {
+            firstName: 'Chennai',
+            lastName: 'Area',
+            roleKeys: [ROLE_KEYS.TENANT_MEMBER],
+            permissions: [...DEFAULT_ORG_ROLE_PERMISSIONS.AREA_HEAD],
+            accessScope: 'CITY',
+            employeeId: areaByCity.get('Chennai'),
+            status: 'ACTIVE',
+            locale: 'en',
+            passwordHash,
+          },
+        },
+        { upsert: true },
+      );
+      await UserModel.findOneAndUpdate(
+        { tenantId: tenant._id, email: 'regional.head@acme.test' },
+        {
+          $set: {
+            firstName: 'TN Regional',
+            lastName: 'Head',
+            roleKeys: [ROLE_KEYS.TENANT_MEMBER],
+            permissions: [...DEFAULT_ORG_ROLE_PERMISSIONS.REGIONAL_HEAD],
+            accessScope: 'STATE',
+            employeeId: regionalByState.get('TN'),
+            status: 'ACTIVE',
+            locale: 'en',
+            passwordHash,
+          },
+        },
+        { upsert: true },
+      );
+    }
+  }
+
+  console.log('');
+  console.log('Fresh multi-branch demo seed complete.');
+  console.log(`Branches: ${branchDocs.length} · App logins ~${loginCount}+ aliases`);
+  console.log('Password for ALL: Password123! · slug: acme-hr');
+  console.log('');
+  console.log('ADMIN: owner@acme.test  (client: admin)');
+  console.log('APP hierarchy samples (client: app):');
+  console.log('  business.head@acme.test');
+  console.log('  tn.regional@acme.test | ap.regional@acme.test | ka.regional@acme.test');
+  console.log('  chennai.area@acme.test | dindigul.area@acme.test | ...');
+  console.log('  {branch}.bm@acme.test | {branch}.sm@acme.test | {branch}.am1@acme.test');
+  console.log('  branch codes: vdp, ash, dgl, cbe, vja, blr');
+  console.log('  aliases: branch.manager@ | sales.manager@ | acquisition.manager@ | area.head@ | regional.head@');
 
   await mongoose.disconnect();
 }
 
-async function seedWorkspace(tenantId: mongoose.Types.ObjectId, prefix: string) {
-  const india = await upsert(CountryModel, { tenantId, code: 'IN' }, { name: 'India', status: 'ACTIVE' });
-  const tamilNadu = await upsert(
-    StateModel,
-    { tenantId, countryId: india._id, code: 'TN' },
-    { name: 'Tamil Nadu', status: 'ACTIVE' },
-  );
-  const karnataka = await upsert(
-    StateModel,
-    { tenantId, countryId: india._id, code: 'KA' },
-    { name: 'Karnataka', status: 'ACTIVE' },
-  );
-  const chennai = await upsert(
-    CityModel,
-    { tenantId, stateId: tamilNadu._id, name: 'Chennai' },
-    { status: 'ACTIVE' },
-  );
-  const bengaluru = await upsert(
-    CityModel,
-    { tenantId, stateId: karnataka._id, name: 'Bengaluru' },
-    { status: 'ACTIVE' },
-  );
-
-  const chennaiBranch = await upsert(
-    BranchModel,
-    { tenantId, code: 'CHN' },
-    { cityId: chennai._id, name: 'Chennai HQ', address: 'Anna Salai', status: 'ACTIVE' },
-  );
-  const bengaluruBranch = await upsert(
-    BranchModel,
-    { tenantId, code: 'BLR' },
-    { cityId: bengaluru._id, name: 'Bengaluru Sales', address: 'MG Road', status: 'ACTIVE' },
-  );
-
-  const sales = await upsert(DepartmentModel, { tenantId, code: 'SALES' }, { name: 'Sales' });
-  const operations = await upsert(DepartmentModel, { tenantId, code: 'OPS' }, { name: 'Operations' });
-  const hr = await upsert(DepartmentModel, { tenantId, code: 'HR' }, { name: 'Human Resources' });
-
-  const branchManager = await upsert(DesignationModel, { tenantId, code: 'BM' }, { name: 'Branch Manager' });
-  const supervisorRole = await upsert(DesignationModel, { tenantId, code: 'SUP' }, { name: 'Supervisor' });
-  const executive = await upsert(DesignationModel, { tenantId, code: 'EXE' }, { name: 'Executive' });
-
-  const managerRole = await upsert(
-    HrmRoleModel,
-    { tenantId, key: 'branch-manager' },
-    {
-      name: 'Branch Head',
-      minAge: 25,
-      orgRole: 'BRANCH_HEAD',
-      description: 'Owns a branch and its sales managers',
-      permissions: [
-        PERMISSIONS.HRM_EMPLOYEE_VIEW,
-        PERMISSIONS.HRM_LEAVE_MANAGE,
-        PERMISSIONS.LEAD_VIEW,
-        PERMISSIONS.LEAD_UPDATE,
-        PERMISSIONS.LEAD_IMPORT,
-        PERMISSIONS.BRANCH_VIEW,
-      ],
-    },
-  );
-  const supervisorHrmRole = await upsert(
-    HrmRoleModel,
-    { tenantId, key: 'supervisor' },
-    {
-      name: 'Sales Manager',
-      minAge: 21,
-      orgRole: 'SALES_MANAGER',
-      description: 'Leads a desk of executives',
-      permissions: [PERMISSIONS.HRM_EMPLOYEE_VIEW, PERMISSIONS.LEAD_VIEW, PERMISSIONS.LEAD_UPDATE, PERMISSIONS.LEAD_CREATE],
-    },
-  );
-  const staffRole = await upsert(
-    HrmRoleModel,
-    { tenantId, key: 'staff' },
-    {
-      name: 'Executive',
-      minAge: 18,
-      orgRole: 'EXECUTIVE',
-      description: 'Calling executive — own leads and hourly view',
-      permissions: [PERMISSIONS.LEAD_VIEW, PERMISSIONS.LEAD_CREATE, PERMISSIONS.LEAD_UPDATE, PERMISSIONS.HRM_LEAVE_VIEW],
-    },
-  );
-  await upsert(
-    HrmRoleModel,
-    { tenantId, key: 'regional-head' },
-    {
-      name: 'Regional Head',
-      minAge: 28,
-      orgRole: 'REGIONAL_HEAD',
-      description: 'State-level head (TN / AP / KL)',
-      permissions: [
-        PERMISSIONS.TENANT_VIEW,
-        PERMISSIONS.LEAD_VIEW,
-        PERMISSIONS.LEAD_UPDATE,
-        PERMISSIONS.LEAD_IMPORT,
-        PERMISSIONS.HRM_EMPLOYEE_VIEW,
-        PERMISSIONS.LOCATION_VIEW,
-        PERMISSIONS.BRANCH_VIEW,
-      ],
-    },
-  );
-  await upsert(
-    HrmRoleModel,
-    { tenantId, key: 'location-head' },
-    {
-      name: 'Location Head',
-      minAge: 26,
-      orgRole: 'LOCATION_HEAD',
-      description: 'City-level head (Chennai / Dindigul)',
-      permissions: [
-        PERMISSIONS.TENANT_VIEW,
-        PERMISSIONS.LEAD_VIEW,
-        PERMISSIONS.LEAD_UPDATE,
-        PERMISSIONS.HRM_EMPLOYEE_VIEW,
-        PERMISSIONS.LOCATION_VIEW,
-        PERMISSIONS.BRANCH_VIEW,
-      ],
-    },
-  );
-  await upsert(
-    HrmRoleModel,
-    { tenantId, key: 'accounts' },
-    {
-      name: 'Accounts',
-      minAge: 21,
-      orgRole: 'ACCOUNTS',
-      description: 'Branch accounts desk',
-      permissions: [PERMISSIONS.TENANT_VIEW, PERMISSIONS.LEAD_VIEW, PERMISSIONS.BRANCH_VIEW],
-    },
-  );
-  await upsert(
-    HrmRoleModel,
-    { tenantId, key: 'coordinator-head' },
-    {
-      name: 'Coordinator Head',
-      minAge: 22,
-      orgRole: 'COORDINATOR_HEAD',
-      description: 'Leads coordinators',
-      permissions: [PERMISSIONS.LEAD_VIEW, PERMISSIONS.LEAD_UPDATE, PERMISSIONS.HRM_EMPLOYEE_VIEW],
-    },
-  );
-  await upsert(
-    HrmRoleModel,
-    { tenantId, key: 'coordinator' },
-    {
-      name: 'Coordinator',
-      minAge: 18,
-      orgRole: 'COORDINATOR',
-      description: 'Coordinator desk',
-      permissions: [PERMISSIONS.LEAD_VIEW, PERMISSIONS.LEAD_CREATE],
-    },
-  );
-
-  const casual = await upsert(LeaveTypeModel, { tenantId, name: 'Casual Leave' }, { daysAllowed: 12 });
-  await upsert(LeaveTypeModel, { tenantId, name: 'Sick Leave' }, { daysAllowed: 8 });
-
-  const chennaiManager = await upsert(
-    EmployeeModel,
-    { tenantId, employeeCode: `${prefix.toUpperCase()}-CHN-M1` },
-    {
-      firstName: 'Kavya',
-      lastName: 'Raman',
-      email: `${prefix}.chennai.manager@example.test`,
-      phone: '9000000001',
-      branchId: chennaiBranch._id,
-      departmentId: operations._id,
-      designationId: branchManager._id,
-      orgRole: 'BRANCH_HEAD',
-      roleId: managerRole._id,
-      dateOfBirth: new Date('1988-03-12'),
-      joiningDate: new Date('2023-01-10'),
-      status: 'ACTIVE',
-    },
-  );
-
-  await upsert(
-    EmployeeModel,
-    { tenantId, employeeCode: `${prefix.toUpperCase()}-TN-RH1` },
-    {
-      firstName: 'Srinivasan',
-      lastName: 'Iyer',
-      email: `${prefix}.tn.regional@example.test`,
-      phone: '9000000099',
-      branchId: chennaiBranch._id,
-      departmentId: operations._id,
-      designationId: branchManager._id,
-      orgRole: 'REGIONAL_HEAD',
-      scopeStateId: tamilNadu._id,
-      dateOfBirth: new Date('1980-01-15'),
-      joiningDate: new Date('2020-01-10'),
-      status: 'ACTIVE',
-    },
-  );
-
-  const chennaiSupervisor = await upsert(
-    EmployeeModel,
-    { tenantId, employeeCode: `${prefix.toUpperCase()}-CHN-S1` },
-    {
-      firstName: 'Arun',
-      lastName: 'Krishna',
-      email: `${prefix}.chennai.supervisor@example.test`,
-      phone: '9000000002',
-      branchId: chennaiBranch._id,
-      departmentId: sales._id,
-      designationId: supervisorRole._id,
-      orgRole: 'SALES_MANAGER',
-      roleId: supervisorHrmRole._id,
-      dateOfBirth: new Date('1994-07-21'),
-      managerId: chennaiManager._id,
-      joiningDate: new Date('2023-04-01'),
-      status: 'ACTIVE',
-    },
-  );
-  const chennaiStaff = await upsert(
-    EmployeeModel,
-    { tenantId, employeeCode: `${prefix.toUpperCase()}-CHN-E1` },
-    {
-      firstName: 'Meera',
-      lastName: 'Das',
-      email: `${prefix}.chennai.staff@example.test`,
-      phone: '9000000003',
-      branchId: chennaiBranch._id,
-      departmentId: sales._id,
-      designationId: executive._id,
-      orgRole: 'EXECUTIVE',
-      roleId: staffRole._id,
-      dateOfBirth: new Date('1999-11-04'),
-      managerId: chennaiManager._id,
-      supervisorId: chennaiSupervisor._id,
-      joiningDate: new Date('2024-02-12'),
-      status: 'ACTIVE',
-    },
-  );
-
-  const blrManager = await upsert(
-    EmployeeModel,
-    { tenantId, employeeCode: `${prefix.toUpperCase()}-BLR-M1` },
-    {
-      firstName: 'Nikhil',
-      lastName: 'Rao',
-      email: `${prefix}.blr.manager@example.test`,
-      phone: '9000000004',
-      branchId: bengaluruBranch._id,
-      departmentId: hr._id,
-      designationId: branchManager._id,
-      orgRole: 'BRANCH_HEAD',
-      joiningDate: new Date('2022-11-05'),
-      status: 'ACTIVE',
-    },
-  );
-  const blrSupervisor = await upsert(
-    EmployeeModel,
-    { tenantId, employeeCode: `${prefix.toUpperCase()}-BLR-S1` },
-    {
-      firstName: 'Sana',
-      lastName: 'Sheikh',
-      email: `${prefix}.blr.supervisor@example.test`,
-      phone: '9000000005',
-      branchId: bengaluruBranch._id,
-      departmentId: sales._id,
-      designationId: supervisorRole._id,
-      orgRole: 'SALES_MANAGER',
-      managerId: blrManager._id,
-      joiningDate: new Date('2023-07-18'),
-      status: 'ACTIVE',
-    },
-  );
-  await upsert(
-    EmployeeModel,
-    { tenantId, employeeCode: `${prefix.toUpperCase()}-BLR-E1` },
-    {
-      firstName: 'Vikram',
-      lastName: 'Patel',
-      email: `${prefix}.blr.staff@example.test`,
-      phone: '9000000006',
-      branchId: bengaluruBranch._id,
-      departmentId: sales._id,
-      designationId: executive._id,
-      orgRole: 'EXECUTIVE',
-      managerId: blrManager._id,
-      supervisorId: blrSupervisor._id,
-      joiningDate: new Date('2024-06-01'),
-      status: 'ACTIVE',
-    },
-  );
-
-  await LeaveRequestModel.findOneAndUpdate(
-    { tenantId, employeeId: chennaiStaff._id, reason: 'Family function' },
-    {
-      $setOnInsert: {
-        leaveTypeId: casual._id,
-        startDate: new Date('2026-08-25'),
-        endDate: new Date('2026-08-26'),
-        status: 'PENDING',
-      },
-    },
-    { upsert: true, new: true },
-  );
-
-  const chennaiLead = await LeadModel.findOneAndUpdate(
-    { tenantId, email: `${prefix}.lead.chennai@example.test` },
-    {
-      $set: {
-        name: 'Ritika Sharma',
-        phone: '9884100001',
-        source: 'website',
-        campaignName: 'XSELLQ2227',
-        loanType: 'PL',
-        rsm: 'Kavya Raman',
-        team: 'X-Sell',
-        bdoCode: 'CHN01',
-        countryId: india._id,
-        stateId: tamilNadu._id,
-        cityId: chennai._id,
-        branchId: chennaiBranch._id,
-        assignedEmployeeId: chennaiStaff._id,
-        status: 'CONTACTED_FOLLOWUP',
-        called: true,
-        connected: true,
-        calledAt: new Date('2026-09-17T11:30:00.000Z'),
-        notes: 'Asked for a demo next week',
-        nextFollowUpAt: new Date('2026-09-20T10:00:00.000Z'),
-        reminderAt: new Date('2026-09-20T10:00:00.000Z'),
-        reminderDone: false,
-      },
-    },
-    { upsert: true, new: true },
-  );
-  await LeadModel.findOneAndUpdate(
-    { tenantId, email: `${prefix}.lead.blr@example.test` },
-    {
-      $set: {
-        name: 'Joseph Mathew',
-        phone: '9884100002',
-        source: 'walk-in',
-        campaignName: 'TOP60',
-        loanType: 'BL',
-        rsm: 'Nikhil Rao',
-        team: 'Bengaluru Sales',
-        bdoCode: 'BLR01',
-        countryId: india._id,
-        stateId: karnataka._id,
-        cityId: bengaluru._id,
-        branchId: bengaluruBranch._id,
-        assignedEmployeeId: blrSupervisor._id,
-        status: 'NOT_CALLED',
-        called: false,
-        connected: false,
-        notes: 'Interested in the HRM module',
-      },
-    },
-    { upsert: true, new: true },
-  );
-
-  const sampleLeads = [
-    {
-      email: `${prefix}.lead.ni@example.test`,
-      name: 'Anand Kumar',
-      phone: '9884100011',
-      campaignName: 'XSELLQ2227',
-      status: 'CONTACTED_NOT_INTERESTED',
-      called: true,
-      connected: true,
-      team: 'X-Sell',
-      rsm: 'Kavya Raman',
-      bdoCode: 'CHN01',
-      calledAt: new Date('2026-09-17T10:15:00.000Z'),
-    },
-    {
-      email: `${prefix}.lead.rnr@example.test`,
-      name: 'Rajendran',
-      phone: '9884702021',
-      campaignName: 'SAPL',
-      status: 'CALLED_NOT_CONTACTED',
-      called: true,
-      connected: false,
-      team: 'X-Sell',
-      rsm: 'Kavya Raman',
-      bdoCode: 'CHN01',
-      calledAt: new Date('2026-09-17T14:20:00.000Z'),
-    },
-    {
-      email: `${prefix}.lead.login@example.test`,
-      name: 'Sneha Patel',
-      phone: '9884100012',
-      campaignName: 'XSELLQ2LOT2',
-      status: 'LOGIN',
-      called: true,
-      connected: true,
-      team: 'X-Sell',
-      rsm: 'Kavya Raman',
-      bdoCode: 'CHN02',
-      calledAt: new Date('2026-09-17T16:05:00.000Z'),
-    },
-    {
-      email: `${prefix}.lead.fresh@example.test`,
-      name: 'Vikram Iyer',
-      phone: '9884100013',
-      campaignName: 'FreshdataXsellQ1',
-      status: 'NOT_CALLED',
-      called: false,
-      connected: false,
-      team: 'X-Sell',
-      rsm: 'Kavya Raman',
-      bdoCode: 'CHN01',
-    },
-  ];
-
-  for (const sample of sampleLeads) {
-    await LeadModel.findOneAndUpdate(
-      { tenantId, email: sample.email },
-      {
-        $set: {
-          name: sample.name,
-          phone: sample.phone,
-          source: 'csv',
-          campaignName: sample.campaignName,
-          loanType: 'PL',
-          rsm: sample.rsm,
-          team: sample.team,
-          bdoCode: sample.bdoCode,
-          countryId: india._id,
-          stateId: tamilNadu._id,
-          cityId: chennai._id,
-          branchId: chennaiBranch._id,
-          assignedEmployeeId: chennaiStaff._id,
-          status: sample.status,
-          called: sample.called,
-          connected: sample.connected,
-          calledAt: sample.calledAt,
-          notes: '',
-        },
-      },
-      { upsert: true, new: true },
-    );
-  }
-
-  const owner = await UserModel.findOne({ tenantId }).sort({ createdAt: 1 }).exec();
-  if (owner) {
-    await LeadFollowUpModel.findOneAndUpdate(
-      { tenantId, leadId: chennaiLead._id, note: 'Called and scheduled a product walkthrough' },
-      {
-        $setOnInsert: {
-          nextFollowUpAt: new Date('2026-09-20'),
-          statusAfter: 'CONTACTED_FOLLOWUP',
-          createdBy: owner._id,
-        },
-      },
-      { upsert: true, new: true },
-    );
-  }
-}
-
-async function seedBanks(tenantId: mongoose.Types.ObjectId) {
-  const banks = [
-    { name: 'HDFC Bank', code: 'HDFC' },
-    { name: 'ICICI Bank', code: 'ICICI' },
-    { name: 'State Bank of India', code: 'SBI' },
-    { name: 'Axis Bank', code: 'AXIS' },
-    { name: 'Kotak Mahindra Bank', code: 'KOTAK' },
-  ];
-  for (const bank of banks) {
-    await upsert(BankModel, { tenantId, code: bank.code }, { name: bank.name, status: 'ACTIVE', logoUrl: '' });
-  }
-}
-
-async function upsert(
-  model: {
-    findOneAndUpdate: (
-      filter: Record<string, unknown>,
-      update: Record<string, unknown>,
-      options: { upsert: boolean; new: boolean },
-    ) => { exec: () => Promise<{ _id: mongoose.Types.ObjectId } | null> };
-  },
-  filter: Record<string, unknown>,
-  set: Record<string, unknown>,
-) {
-  const doc = await model
-    .findOneAndUpdate(filter, { $set: { ...filter, ...set } }, { upsert: true, new: true })
-    .exec();
-  if (!doc) {
-    throw new Error('seed.upsert_failed');
-  }
-  return doc;
-}
-
-main().catch(async (error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
+main().catch(async (error) => {
+  console.error(error);
   await mongoose.disconnect().catch(() => undefined);
   process.exit(1);
 });

@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { ApiException } from './http-error';
 import { BranchModel, CityModel, EmployeeModel } from './models-business';
 import type { AccessScope, OrgRole } from './shared';
-import { ORG_ROLE_SCOPE, ROLE_KEYS } from './shared';
+import { ORG_ROLE_SCOPE, ROLE_KEYS, isCompanyWideRole } from './shared';
 
 export function tenantObjectId(req: Request): mongoose.Types.ObjectId {
   return new mongoose.Types.ObjectId(req.authUser!.tenantId);
@@ -72,7 +72,7 @@ export async function resolveLeadAccess(req: Request): Promise<LeadAccessContext
   const effectiveScope: AccessScope =
     auth.accessScope && auth.accessScope !== 'ALL' ? (auth.accessScope as AccessScope) : roleScope;
 
-  if (effectiveScope === 'ALL' || employee.orgRole === 'HEAD') {
+  if (effectiveScope === 'ALL' || isCompanyWideRole(String(employee.orgRole))) {
     return { scope: 'ALL' };
   }
 

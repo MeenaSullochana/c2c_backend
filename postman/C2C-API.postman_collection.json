@@ -1,0 +1,807 @@
+{
+  "info": {
+    "_postman_id": "c2c-moneyzone-api-001",
+    "name": "C2C MoneyZone API",
+    "description": "Auth (admin vs app), roles hierarchy, HRM, locations, leads, website.\n\n**Roles (order)**\n1. Superadmin → admin panel only (`client: admin`)\n2. Business Head\n3. Regional Head\n4. Area Head\n5. Branch Manager\n6. Sales Manager\n7. Acquisition Manager\n\nField roles use `client: app`.\n\n**Seed login**\n- Superadmin: `owner@acme.test` / `Password123!` / slug `acme-hr`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api" },
+    { "key": "tenantSlug", "value": "acme-hr" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "roleId", "value": "" },
+    { "key": "employeeId", "value": "" },
+    { "key": "branchId", "value": "" },
+    { "key": "leadId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET Health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "GET Health Ready",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health/ready"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login Admin (Superadmin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('accessToken', body.tokens.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.tokens.refreshToken);",
+                  "  pm.test('Admin client', () => pm.expect(body.client).to.eql('admin'));",
+                  "  pm.test('Superadmin roleKeys', () => pm.expect(body.user.roleKeys).to.include('tenant.owner'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"owner@acme.test\",\n  \"password\": \"Password123!\",\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"client\": \"admin\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Only Superadmin (`tenant.owner` / `tenant.admin`) may use `client: admin`."
+          }
+        },
+        {
+          "name": "Login App — Business Head",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('client app', () => pm.expect(body.client).to.eql('app'));",
+                  "pm.test('orgRole', () => pm.expect(body.user.orgRole).to.eql('BUSINESS_HEAD'));",
+                  "pm.test('scope ALL', () => pm.expect(body.user.accessScope).to.eql('ALL'));",
+                  "if (body.tokens) {",
+                  "  pm.collectionVariables.set('accessToken', body.tokens.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"business.head@acme.test\",\n  \"password\": \"Password123!\",\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"client\": \"app\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login App — Regional Head",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('orgRole', () => pm.expect(body.user.orgRole).to.eql('REGIONAL_HEAD'));",
+                  "pm.test('scope STATE', () => pm.expect(body.user.accessScope).to.eql('STATE'));",
+                  "pm.test('has state', () => pm.expect(body.user.state).to.be.ok);",
+                  "if (body.tokens) {",
+                  "  pm.collectionVariables.set('accessToken', body.tokens.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"regional.head@acme.test\",\n  \"password\": \"Password123!\",\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"client\": \"app\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login App — Area Head",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('orgRole', () => pm.expect(body.user.orgRole).to.eql('AREA_HEAD'));",
+                  "pm.test('scope CITY', () => pm.expect(body.user.accessScope).to.eql('CITY'));",
+                  "pm.test('has city', () => pm.expect(body.user.city).to.be.ok);",
+                  "if (body.tokens) {",
+                  "  pm.collectionVariables.set('accessToken', body.tokens.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"area.head@acme.test\",\n  \"password\": \"Password123!\",\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"client\": \"app\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login App — Branch Manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('orgRole', () => pm.expect(body.user.orgRole).to.eql('BRANCH_MANAGER'));",
+                  "pm.test('scope BRANCH', () => pm.expect(body.user.accessScope).to.eql('BRANCH'));",
+                  "pm.test('has branch', () => pm.expect(body.user.branch).to.be.ok);",
+                  "if (body.tokens) {",
+                  "  pm.collectionVariables.set('accessToken', body.tokens.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"branch.manager@acme.test\",\n  \"password\": \"Password123!\",\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"client\": \"app\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login App — Sales Manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('orgRole', () => pm.expect(body.user.orgRole).to.eql('SALES_MANAGER'));",
+                  "pm.test('scope TEAM', () => pm.expect(body.user.accessScope).to.eql('TEAM'));",
+                  "if (body.tokens) {",
+                  "  pm.collectionVariables.set('accessToken', body.tokens.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"sales.manager@acme.test\",\n  \"password\": \"Password123!\",\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"client\": \"app\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login App — Acquisition Manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('orgRole', () => pm.expect(body.user.orgRole).to.eql('ACQUISITION_MANAGER'));",
+                  "pm.test('scope SELF', () => pm.expect(body.user.accessScope).to.eql('SELF'));",
+                  "if (body.tokens) {",
+                  "  pm.collectionVariables.set('accessToken', body.tokens.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"acquisition.manager@acme.test\",\n  \"password\": \"Password123!\",\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"client\": \"app\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login Admin as field role (expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('denied', () => pm.response.to.have.status(403));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql('auth.admin_access_denied'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"branch.manager@acme.test\",\n  \"password\": \"Password123!\",\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"client\": \"admin\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Expected: `{ \"message\": \"auth.admin_access_denied\" }`"
+          }
+        },
+        {
+          "name": "Login App as Superadmin (expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('denied', () => pm.response.to.have.status(403));",
+                  "pm.test('message', () => pm.expect(pm.response.json().message).to.eql('auth.app_access_denied'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"owner@acme.test\",\n  \"password\": \"Password123!\",\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"client\": \"app\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Expected: `{ \"message\": \"auth.app_access_denied\" }`"
+          }
+        },
+        {
+          "name": "GET Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('accessToken', body.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/refresh"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        },
+        {
+          "name": "Register Workspace",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantName\": \"Demo Co\",\n  \"email\": \"owner@demo.test\",\n  \"password\": \"Password123!\",\n  \"firstName\": \"Demo\",\n  \"lastName\": \"Owner\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tenant & Users",
+      "item": [
+        {
+          "name": "GET Current Tenant",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/tenants/current"
+          }
+        },
+        {
+          "name": "PATCH Current Tenant",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"brandName\": \"MoneyZone\",\n  \"tagline\": \"Financial Services\",\n  \"supportPhone\": \"+91 44 4000 1200\"\n}"
+            },
+            "url": "{{baseUrl}}/tenants/current"
+          }
+        },
+        {
+          "name": "GET Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Roles (hierarchy)",
+      "item": [
+        {
+          "name": "List Roles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const rows = pm.response.json();",
+                  "  if (Array.isArray(rows) && rows[0]) {",
+                  "    pm.collectionVariables.set('roleId', rows[0].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hrm/roles",
+            "description": "Ordered: BUSINESS_HEAD → REGIONAL_HEAD → AREA_HEAD → BRANCH_MANAGER → SALES_MANAGER → ACQUISITION_MANAGER"
+          }
+        },
+        {
+          "name": "Create Role",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Branch Manager\",\n  \"orgRole\": \"BRANCH_MANAGER\",\n  \"description\": \"Owns one branch\",\n  \"minAge\": 25,\n  \"permissions\": []\n}"
+            },
+            "url": "{{baseUrl}}/hrm/roles",
+            "description": "Empty `permissions` auto-fills defaults for that orgRole.\n\nAllowed orgRole values:\n- BUSINESS_HEAD\n- REGIONAL_HEAD\n- AREA_HEAD\n- BRANCH_MANAGER\n- SALES_MANAGER\n- ACQUISITION_MANAGER"
+          }
+        },
+        {
+          "name": "Update Role",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated description\",\n  \"permissions\": [\"lead.view\", \"lead.create\", \"lead.update\"]\n}"
+            },
+            "url": "{{baseUrl}}/hrm/roles/{{roleId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Locations & Branches",
+      "item": [
+        {
+          "name": "GET Locations Tree",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const tree = pm.response.json();",
+                  "  const branch = tree?.[0]?.states?.[0]?.cities?.[0]?.branches?.[0];",
+                  "  if (branch?.id) pm.collectionVariables.set('branchId', branch.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/locations/tree"
+          }
+        },
+        {
+          "name": "GET Branches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/branches"
+          }
+        },
+        {
+          "name": "POST Country",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"India\",\n  \"code\": \"IN\"\n}"
+            },
+            "url": "{{baseUrl}}/locations/countries"
+          }
+        },
+        {
+          "name": "POST State",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"countryId\": \"REPLACE_COUNTRY_ID\",\n  \"name\": \"Tamil Nadu\",\n  \"code\": \"TN\"\n}"
+            },
+            "url": "{{baseUrl}}/locations/states"
+          }
+        },
+        {
+          "name": "POST City",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stateId\": \"REPLACE_STATE_ID\",\n  \"name\": \"Chennai\"\n}"
+            },
+            "url": "{{baseUrl}}/locations/cities"
+          }
+        },
+        {
+          "name": "POST Branch",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cityId\": \"REPLACE_CITY_ID\",\n  \"name\": \"Chennai HQ\",\n  \"code\": \"CHN\",\n  \"address\": \"Anna Salai\"\n}"
+            },
+            "url": "{{baseUrl}}/branches"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HRM",
+      "item": [
+        {
+          "name": "List Departments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hrm/departments"
+          }
+        },
+        {
+          "name": "List Designations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hrm/designations"
+          }
+        },
+        {
+          "name": "List Employees",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const rows = pm.response.json();",
+                  "  if (Array.isArray(rows) && rows[0]) pm.collectionVariables.set('employeeId', rows[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/employees",
+              "host": ["{{baseUrl}}"],
+              "path": ["hrm", "employees"],
+              "query": [
+                { "key": "orgRole", "value": "BRANCH_MANAGER", "disabled": true },
+                { "key": "status", "value": "ACTIVE", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Employee (Branch Manager)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employeeCode\": \"MZ-CHN-BM1\",\n  \"firstName\": \"Kavya\",\n  \"lastName\": \"Raman\",\n  \"email\": \"branch.manager@acme.test\",\n  \"phone\": \"9000000001\",\n  \"branchId\": \"{{branchId}}\",\n  \"departmentId\": \"REPLACE_DEPARTMENT_ID\",\n  \"designationId\": \"REPLACE_DESIGNATION_ID\",\n  \"roleId\": \"{{roleId}}\",\n  \"orgRole\": \"BRANCH_MANAGER\",\n  \"joiningDate\": \"2024-01-15\",\n  \"dateOfBirth\": \"1990-05-10\"\n}"
+            },
+            "url": "{{baseUrl}}/hrm/employees",
+            "description": "Sales Manager needs `managerId`. Acquisition Manager needs `supervisorId`."
+          }
+        },
+        {
+          "name": "List Leave Types",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hrm/leave-types"
+          }
+        },
+        {
+          "name": "List Leaves",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hrm/leaves"
+          }
+        },
+        {
+          "name": "List Attendance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hrm/attendance"
+          }
+        },
+        {
+          "name": "List Payroll",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hrm/payroll"
+          }
+        },
+        {
+          "name": "List Payslips",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hrm/payslips"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leads",
+      "item": [
+        {
+          "name": "List Leads",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const rows = pm.response.json();",
+                  "  const first = Array.isArray(rows) ? rows[0] : rows?.items?.[0];",
+                  "  if (first?.id) pm.collectionVariables.set('leadId', first.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/leads"
+          }
+        },
+        {
+          "name": "Create Lead",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Customer\",\n  \"phone\": \"9876543210\",\n  \"email\": \"customer@demo.test\",\n  \"loanType\": \"PL\",\n  \"loanAmount\": 250000,\n  \"source\": \"MANUAL\",\n  \"notes\": \"Created from Postman\"\n}"
+            },
+            "url": "{{baseUrl}}/leads"
+          }
+        },
+        {
+          "name": "Get Lead",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/leads/{{leadId}}"
+          }
+        },
+        {
+          "name": "List Reminders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/leads/reminders"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Website",
+      "item": [
+        {
+          "name": "Public Banks",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/website/banks/public?tenantSlug={{tenantSlug}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["website", "banks", "public"],
+              "query": [{ "key": "tenantSlug", "value": "{{tenantSlug}}" }]
+            }
+          }
+        },
+        {
+          "name": "Public Create Enquiry",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantSlug\": \"{{tenantSlug}}\",\n  \"name\": \"Website Visitor\",\n  \"phone\": \"9876543210\",\n  \"loanType\": \"PL\",\n  \"message\": \"City: Chennai\"\n}"
+            },
+            "url": "{{baseUrl}}/website/enquiries/public"
+          }
+        },
+        {
+          "name": "List Banks (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/website/banks"
+          }
+        },
+        {
+          "name": "Create Bank",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"HDFC Bank\",\n  \"code\": \"HDFC\",\n  \"logoUrl\": \"\",\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": "{{baseUrl}}/website/banks"
+          }
+        },
+        {
+          "name": "List Enquiries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/website/enquiries"
+          }
+        },
+        {
+          "name": "List Announcements",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/website/announcements"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dashboard/summary"
+          }
+        },
+        {
+          "name": "C2C Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dashboard/c2c"
+          }
+        }
+      ]
+    }
+  ]
+}

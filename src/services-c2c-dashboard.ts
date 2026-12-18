@@ -76,7 +76,7 @@ export async function getC2cDashboard(req: Request) {
     EmployeeModel.find({
       tenantId,
       status: 'ACTIVE',
-      orgRole: { $in: ['REGIONAL_HEAD', 'SALES_MANAGER'] },
+      orgRole: { $in: ['REGIONAL_HEAD', 'SALES_MANAGER', 'BRANCH_MANAGER', 'AREA_HEAD'] },
     })
       .lean()
       .exec(),

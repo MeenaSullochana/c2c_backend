@@ -3,7 +3,13 @@ import type { Request } from 'express';
 import { ApiException } from './http-error';
 import { HrmRoleModel } from './models-business';
 import { parseObjectId, tenantObjectId } from './scope';
-import { PERMISSIONS, ORG_ROLES, type OrgRole } from './shared';
+import {
+  DEFAULT_ORG_ROLE_PERMISSIONS,
+  PERMISSIONS,
+  ORG_ROLES,
+  normalizeOrgRole,
+  type OrgRole,
+} from './shared';
 
 const allowedPermissions = new Set(Object.values(PERMISSIONS));
 
@@ -17,7 +23,14 @@ const roleBody = z.object({
 });
 
 export async function listRoles(req: Request) {
-  const rows = await HrmRoleModel.find({ tenantId: tenantObjectId(req) }).sort({ name: 1 }).lean().exec();
+  const rows = await HrmRoleModel.find({ tenantId: tenantObjectId(req) }).lean().exec();
+  const order = new Map(ORG_ROLES.map((role, index) => [role, index]));
+  rows.sort((a, b) => {
+    const ai = order.get(a.orgRole as (typeof ORG_ROLES)[number]) ?? 999;
+    const bi = order.get(b.orgRole as (typeof ORG_ROLES)[number]) ?? 999;
+    if (ai !== bi) return ai - bi;
+    return String(a.name).localeCompare(String(b.name));
+  });
   return rows.map(serializeRole);
 }
 
@@ -26,7 +39,14 @@ export async function createRole(req: Request) {
   if (!parsed.success) {
     throw new ApiException(400, 'validation.failed');
   }
-  const permissions = parsed.data.permissions.filter((item) => allowedPermissions.has(item as never));
+  const normalized = normalizeOrgRole(parsed.data.orgRole);
+  if (!normalized) {
+    throw new ApiException(400, 'validation.failed');
+  }
+  let permissions = parsed.data.permissions.filter((item) => allowedPermissions.has(item as never));
+  if (permissions.length === 0) {
+    permissions = [...DEFAULT_ORG_ROLE_PERMISSIONS[normalized]];
+  }
   try {
     const row = await HrmRoleModel.create({
       tenantId: tenantObjectId(req),
@@ -34,7 +54,7 @@ export async function createRole(req: Request) {
       key: slugKey(parsed.data.key || parsed.data.name),
       description: parsed.data.description ?? '',
       minAge: parsed.data.minAge,
-      orgRole: parsed.data.orgRole,
+      orgRole: normalized,
       permissions,
     });
     return serializeRole(row);

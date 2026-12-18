@@ -20,21 +20,20 @@ import {
   tenantObjectId,
 } from './scope';
 import mongoose from 'mongoose';
-import { PERMISSIONS } from './shared';
+import {
+  MANAGER_ORG_ROLES,
+  PERMISSIONS,
+  SUPERVISOR_ORG_ROLES,
+  normalizeOrgRole,
+} from './shared';
 
 const orgRoleSchema = z.enum([
-  'HEAD',
+  'BUSINESS_HEAD',
   'REGIONAL_HEAD',
-  'LOCATION_HEAD',
-  'BRANCH_HEAD',
+  'AREA_HEAD',
+  'BRANCH_MANAGER',
   'SALES_MANAGER',
-  'EXECUTIVE',
-  'ACCOUNTS',
-  'COORDINATOR_HEAD',
-  'COORDINATOR',
-  'MANAGER',
-  'SUPERVISOR',
-  'STAFF',
+  'ACQUISITION_MANAGER',
 ]);
 
 export async function listDepartments(req: Request) {
@@ -112,11 +111,24 @@ export async function createEmployee(req: Request) {
     throw new ApiException(400, 'validation.failed');
   }
   const tenantId = tenantObjectId(req);
-  const data = await resolveEmployeeRefs(tenantId, parsed.data);
+  const normalizedRole = normalizeOrgRole(parsed.data.orgRole) ?? parsed.data.orgRole;
+  const employmentType = resolveEmploymentType(normalizedRole, parsed.data.employmentType);
+
+  let employeeCode = parsed.data.employeeCode?.trim().toUpperCase() || '';
+  if (!employeeCode) {
+    employeeCode = await nextEmployeeCode(tenantId, codePrefixFor(normalizedRole, employmentType));
+  }
+
+  const data = await resolveEmployeeRefs(tenantId, {
+    ...parsed.data,
+    employeeCode,
+    employmentType,
+  });
   try {
     const employee = await EmployeeModel.create({
       tenantId,
       ...data,
+      employmentType,
       status: 'ACTIVE',
     });
     const [serialized] = await serializeEmployees(tenantId, [employee.toObject()]);
@@ -152,6 +164,10 @@ export async function updateEmployee(req: Request) {
     departmentId: parsed.data.departmentId ? String(parsed.data.departmentId) : String(employee.departmentId),
     designationId: parsed.data.designationId ? String(parsed.data.designationId) : String(employee.designationId),
     orgRole: parsed.data.orgRole ?? employee.orgRole,
+    employmentType:
+      parsed.data.employmentType ??
+      (employee as { employmentType?: string }).employmentType ??
+      'INTERNAL',
     managerId: parsed.data.managerId === undefined ? optionalId(employee.managerId) : parsed.data.managerId,
     supervisorId: parsed.data.supervisorId === undefined ? optionalId(employee.supervisorId) : parsed.data.supervisorId,
     joiningDate: parsed.data.joiningDate ?? employee.joiningDate.toISOString().slice(0, 10),
@@ -162,6 +178,7 @@ export async function updateEmployee(req: Request) {
   };
   const data = await resolveEmployeeRefs(tenantId, next, String(employee._id));
   Object.assign(employee, data);
+  employee.employmentType = next.employmentType as 'INTERNAL' | 'CONTRACT';
   await employee.save();
   const [serialized] = await serializeEmployees(tenantId, [employee.toObject()]);
   return serialized;
@@ -429,7 +446,10 @@ export async function clockAttendance(req: Request, action: 'in' | 'out') {
 }
 
 const employeeBody = z.object({
-  employeeCode: z.string().trim().min(2).max(20),
+  /** Optional — auto-generated as MZ-0001 / MC-0001 when omitted */
+  employeeCode: z
+    .union([z.string().trim().min(2).max(20), z.literal('')])
+    .optional(),
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
   email: z.string().trim().email().max(255),
@@ -438,6 +458,8 @@ const employeeBody = z.object({
   departmentId: z.string().min(1),
   designationId: z.string().min(1),
   orgRole: orgRoleSchema,
+  /** Required for Acquisition Manager: INTERNAL → MZ, CONTRACT → MC */
+  employmentType: z.enum(['INTERNAL', 'CONTRACT']).optional(),
   roleId: z.string().min(1).optional(),
   dateOfBirth: z.string().min(8).optional(),
   gender: z.string().trim().max(20).optional(),
@@ -470,7 +492,9 @@ async function resolveEmployeeRefs(
   let managerId: mongoose.Types.ObjectId | undefined;
   let supervisorId: mongoose.Types.ObjectId | undefined;
 
-  if (data.orgRole === 'SALES_MANAGER' || data.orgRole === 'SUPERVISOR') {
+  const normalizedRole = normalizeOrgRole(data.orgRole) ?? data.orgRole;
+
+  if (normalizedRole === 'SALES_MANAGER') {
     if (!data.managerId) {
       throw new ApiException(400, 'hrm.manager_required');
     }
@@ -478,7 +502,7 @@ async function resolveEmployeeRefs(
       _id: parseObjectId(data.managerId, 'managerId'),
       tenantId,
       branchId: branch._id,
-      orgRole: { $in: ['BRANCH_HEAD', 'MANAGER', 'LOCATION_HEAD', 'HEAD'] },
+      orgRole: { $in: [...MANAGER_ORG_ROLES] },
       status: 'ACTIVE',
     }).exec();
     if (!manager || String(manager._id) === currentId) {
@@ -487,7 +511,7 @@ async function resolveEmployeeRefs(
     managerId = manager._id;
   }
 
-  if (['EXECUTIVE', 'STAFF', 'COORDINATOR'].includes(data.orgRole)) {
+  if (normalizedRole === 'ACQUISITION_MANAGER') {
     if (!data.supervisorId) {
       throw new ApiException(400, 'hrm.supervisor_required');
     }
@@ -495,7 +519,7 @@ async function resolveEmployeeRefs(
       _id: parseObjectId(data.supervisorId, 'supervisorId'),
       tenantId,
       branchId: branch._id,
-      orgRole: { $in: ['SALES_MANAGER', 'SUPERVISOR', 'BRANCH_HEAD', 'MANAGER', 'COORDINATOR_HEAD'] },
+      orgRole: { $in: [...SUPERVISOR_ORG_ROLES] },
       status: 'ACTIVE',
     }).exec();
     if (!supervisor || String(supervisor._id) === currentId) {
@@ -540,8 +564,13 @@ async function resolveEmployeeRefs(
     roleId = role._id;
   }
 
+  const code = (data.employeeCode || '').trim().toUpperCase();
+  if (!code) {
+    throw new ApiException(400, 'hrm.employee_code_required');
+  }
+
   return {
-    employeeCode: data.employeeCode.toUpperCase(),
+    employeeCode: code,
     firstName: data.firstName,
     lastName: data.lastName,
     email: data.email.toLowerCase(),
@@ -550,6 +579,7 @@ async function resolveEmployeeRefs(
     departmentId: department._id,
     designationId: designation._id,
     orgRole: data.orgRole,
+    employmentType: data.employmentType ?? 'INTERNAL',
     managerId: managerId ?? undefined,
     supervisorId: supervisorId ?? undefined,
     joiningDate,
@@ -560,6 +590,46 @@ async function resolveEmployeeRefs(
     photoUrl: data.photoUrl?.trim() || '',
     workFromHome: Boolean(data.workFromHome),
   };
+}
+
+function resolveEmploymentType(
+  orgRole: string,
+  employmentType: 'INTERNAL' | 'CONTRACT' | undefined,
+): 'INTERNAL' | 'CONTRACT' {
+  if (orgRole === 'ACQUISITION_MANAGER') {
+    if (!employmentType) {
+      throw new ApiException(400, 'hrm.employment_type_required');
+    }
+    return employmentType;
+  }
+  return 'INTERNAL';
+}
+
+function codePrefixFor(orgRole: string, employmentType: 'INTERNAL' | 'CONTRACT'): 'MZ' | 'MC' {
+  if (orgRole === 'ACQUISITION_MANAGER' && employmentType === 'CONTRACT') {
+    return 'MC';
+  }
+  return 'MZ';
+}
+
+async function nextEmployeeCode(tenantId: mongoose.Types.ObjectId, prefix: 'MZ' | 'MC') {
+  const rows = await EmployeeModel.find({
+    tenantId,
+    employeeCode: new RegExp(`^${prefix}-\\d+$`, 'i'),
+  })
+    .select('employeeCode')
+    .lean()
+    .exec();
+
+  let max = 0;
+  for (const row of rows) {
+    const part = String(row.employeeCode).split('-')[1];
+    const n = Number(part);
+    if (!Number.isNaN(n)) {
+      max = Math.max(max, n);
+    }
+  }
+  return `${prefix}-${String(max + 1).padStart(4, '0')}`;
 }
 
 async function serializeEmployees(
@@ -591,6 +661,7 @@ async function serializeEmployees(
       email: employee.email,
       phone: employee.phone,
       orgRole: employee.orgRole,
+      employmentType: (employee.employmentType as string) || 'INTERNAL',
       status: employee.status,
       joiningDate: employee.joiningDate,
       dateOfBirth: employee.dateOfBirth ?? null,

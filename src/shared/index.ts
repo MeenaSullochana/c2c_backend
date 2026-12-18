@@ -35,7 +35,20 @@ export {
 } from './constants/leads';
 export {
   ORG_ROLES,
+  CANONICAL_ORG_ROLES,
   ORG_ROLE_LABELS,
   ORG_ROLE_SCOPE,
+  DEFAULT_ORG_ROLE_PERMISSIONS,
+  MANAGER_ORG_ROLES,
+  SUPERVISOR_ORG_ROLES,
+  ROLES_REQUIRING_MANAGER,
+  ROLES_REQUIRING_SUPERVISOR,
+  normalizeOrgRole,
+  isCompanyWideRole,
+  isSuperAdmin,
+  canAccessAdminPanel,
+  canAccessApp,
   type OrgRole,
+  type CanonicalOrgRole,
+  type AuthClient,
 } from './constants/org-roles';

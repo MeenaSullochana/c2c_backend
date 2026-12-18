@@ -1,7 +1,17 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
-import { ORG_ROLE_SCOPE, ROLE_KEYS, TENANT_OWNER_PERMISSIONS, type OrgRole } from './shared';
+import {
+  ORG_ROLE_SCOPE,
+  ROLE_KEYS,
+  TENANT_OWNER_PERMISSIONS,
+  canAccessAdminPanel,
+  canAccessApp,
+  isCompanyWideRole,
+  normalizeOrgRole,
+  type AuthClient,
+  type OrgRole,
+} from './shared';
 import { AuditLogModel, RefreshTokenModel, TenantModel, UserModel } from './models';
 import {
   comparePassword,
@@ -30,6 +40,8 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(1).max(72),
   tenantSlug: z.string().trim().min(1).max(80).optional(),
+  /** admin = web panel (Superadmin only); app = mobile/field roles */
+  client: z.enum(['admin', 'app']).optional(),
 });
 
 const refreshSchema = z.object({
@@ -126,6 +138,15 @@ authRouter.post('/login', async (req, res) => {
     return res.status(401).json({ message: 'auth.invalid_credentials' });
   }
 
+  const publicProfile = await toPublicUser(user, tenant);
+  const client = parsed.data.client as AuthClient | undefined;
+  if (client === 'admin' && !canAccessAdminPanel(publicProfile)) {
+    return res.status(403).json({ message: 'auth.admin_access_denied' });
+  }
+  if (client === 'app' && !canAccessApp(publicProfile)) {
+    return res.status(403).json({ message: 'auth.app_access_denied' });
+  }
+
   user.lastLoginAt = new Date();
   await user.save();
   await AuditLogModel.create({
@@ -133,10 +154,14 @@ authRouter.post('/login', async (req, res) => {
     actorUserId: user._id,
     action: 'auth.login',
     resource: 'user',
-    metadata: { email },
+    metadata: { email, client: client ?? null },
   });
 
-  return res.json(await issueAuth(user, tenant));
+  const authPayload = await issueAuth(user, tenant);
+  return res.json({
+    ...authPayload,
+    client: client ?? (canAccessAdminPanel(publicProfile) ? 'admin' : 'app'),
+  });
 });
 
 authRouter.post('/refresh', async (req, res) => {
@@ -235,9 +260,10 @@ async function toPublicUser(
   if (user.employeeId) {
     const employee = await EmployeeModel.findById(user.employeeId).lean().exec();
     if (employee) {
-      orgRole = employee.orgRole;
+      const normalized = normalizeOrgRole(employee.orgRole);
+      orgRole = normalized ?? employee.orgRole;
       if (!user.accessScope || user.accessScope === 'SELF' || user.accessScope === 'ALL') {
-        if (isAdmin || employee.orgRole === 'HEAD') accessScope = 'ALL';
+        if (isAdmin || isCompanyWideRole(employee.orgRole)) accessScope = 'ALL';
         else accessScope = ORG_ROLE_SCOPE[employee.orgRole as OrgRole] ?? 'SELF';
       } else {
         accessScope = user.accessScope;
@@ -263,7 +289,7 @@ async function toPublicUser(
           ? await CityModel.findById(employee.scopeCityId).lean().exec()
           : cityFromBranch;
         stateDoc = cityDoc ? await StateModel.findById(cityDoc.stateId).lean().exec() : null;
-        // Location head: city-wide — branch stays selectable among city branches
+        // Area head: city-wide — branch stays selectable among city branches
         branch = null;
       } else {
         branch = namedId(branchDoc);

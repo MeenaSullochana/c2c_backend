@@ -59,14 +59,12 @@ const BRANCH_HEAD_PERMS = [
 
 function salaryFor(role: string) {
   const map: Record<string, { basicSalary: number; hra: number; allowances: number; deductions: number }> = {
+    BUSINESS_HEAD: { basicSalary: 100000, hra: 25000, allowances: 12000, deductions: 10000 },
     REGIONAL_HEAD: { basicSalary: 80000, hra: 20000, allowances: 10000, deductions: 8000 },
-    LOCATION_HEAD: { basicSalary: 65000, hra: 16000, allowances: 8000, deductions: 6500 },
-    BRANCH_HEAD: { basicSalary: 55000, hra: 14000, allowances: 7000, deductions: 5500 },
+    AREA_HEAD: { basicSalary: 65000, hra: 16000, allowances: 8000, deductions: 6500 },
+    BRANCH_MANAGER: { basicSalary: 55000, hra: 14000, allowances: 7000, deductions: 5500 },
     SALES_MANAGER: { basicSalary: 40000, hra: 10000, allowances: 6000, deductions: 4000 },
-    EXECUTIVE: { basicSalary: 25000, hra: 6000, allowances: 3000, deductions: 2000 },
-    ACCOUNTS: { basicSalary: 30000, hra: 7500, allowances: 3500, deductions: 2500 },
-    COORDINATOR_HEAD: { basicSalary: 28000, hra: 7000, allowances: 3000, deductions: 2200 },
-    COORDINATOR: { basicSalary: 22000, hra: 5000, allowances: 2500, deductions: 1800 },
+    ACQUISITION_MANAGER: { basicSalary: 25000, hra: 6000, allowances: 3000, deductions: 2000 },
   };
   return map[role] ?? { basicSalary: 20000, hra: 4000, allowances: 2000, deductions: 1500 };
 }
@@ -124,18 +122,13 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
 
   const ops = await upsert(DepartmentModel, { tenantId, code: 'OPS' }, { name: 'Operations' });
   const sales = await upsert(DepartmentModel, { tenantId, code: 'SAL' }, { name: 'Sales' });
-  const accountsDept = await upsert(DepartmentModel, { tenantId, code: 'ACC' }, { name: 'Accounts' });
-  const coordDept = await upsert(DepartmentModel, { tenantId, code: 'CRD' }, { name: 'Coordination' });
 
   const desig = {
     rh: await upsert(DesignationModel, { tenantId, code: 'RH' }, { name: 'Regional Head' }),
-    lh: await upsert(DesignationModel, { tenantId, code: 'LH' }, { name: 'Location Head' }),
-    bh: await upsert(DesignationModel, { tenantId, code: 'BH' }, { name: 'Branch Head' }),
+    lh: await upsert(DesignationModel, { tenantId, code: 'LH' }, { name: 'Area Head' }),
+    bh: await upsert(DesignationModel, { tenantId, code: 'BH' }, { name: 'Branch Manager' }),
     sm: await upsert(DesignationModel, { tenantId, code: 'SM' }, { name: 'Sales Manager' }),
-    exe: await upsert(DesignationModel, { tenantId, code: 'EXE' }, { name: 'Executive' }),
-    acc: await upsert(DesignationModel, { tenantId, code: 'ACC' }, { name: 'Accounts Officer' }),
-    ch: await upsert(DesignationModel, { tenantId, code: 'CH' }, { name: 'Coordinator Head' }),
-    co: await upsert(DesignationModel, { tenantId, code: 'CO' }, { name: 'Coordinator' }),
+    exe: await upsert(DesignationModel, { tenantId, code: 'EXE' }, { name: 'Acquisition Manager' }),
   };
 
   const roleDocs = {
@@ -144,11 +137,11 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
       permissions: BRANCH_HEAD_PERMS,
     }),
     location: await upsert(HrmRoleModel, { tenantId, key: 'location-head' }, {
-      name: 'Location Head', minAge: 26, orgRole: 'LOCATION_HEAD', description: 'City head',
+      name: 'Area Head', minAge: 26, orgRole: 'AREA_HEAD', description: 'City / area head',
       permissions: BRANCH_HEAD_PERMS,
     }),
     branch: await upsert(HrmRoleModel, { tenantId, key: 'branch-manager' }, {
-      name: 'Branch Head', minAge: 25, orgRole: 'BRANCH_HEAD', description: 'Branch head',
+      name: 'Branch Manager', minAge: 25, orgRole: 'BRANCH_MANAGER', description: 'Branch manager',
       permissions: BRANCH_HEAD_PERMS,
     }),
     sales: await upsert(HrmRoleModel, { tenantId, key: 'supervisor' }, {
@@ -156,27 +149,8 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
       permissions: SALES_PERMS,
     }),
     executive: await upsert(HrmRoleModel, { tenantId, key: 'staff' }, {
-      name: 'Executive', minAge: 18, orgRole: 'EXECUTIVE', description: 'Calling executive',
+      name: 'Acquisition Manager', minAge: 18, orgRole: 'ACQUISITION_MANAGER', description: 'Field acquisition',
       permissions: [PERMISSIONS.TENANT_VIEW, PERMISSIONS.LEAD_VIEW, PERMISSIONS.LEAD_CREATE, PERMISSIONS.LEAD_UPDATE, PERMISSIONS.HRM_LEAVE_VIEW, PERMISSIONS.HRM_ATTENDANCE_VIEW],
-    }),
-    accounts: await upsert(HrmRoleModel, { tenantId, key: 'accounts' }, {
-      name: 'Accounts', minAge: 21, orgRole: 'ACCOUNTS', description: 'Branch accounts',
-      permissions: [
-        PERMISSIONS.TENANT_VIEW,
-        PERMISSIONS.LEAD_VIEW,
-        PERMISSIONS.HRM_EMPLOYEE_VIEW,
-        PERMISSIONS.HRM_LEAVE_VIEW,
-        PERMISSIONS.HRM_ATTENDANCE_VIEW,
-        PERMISSIONS.BRANCH_VIEW,
-      ],
-    }),
-    coordHead: await upsert(HrmRoleModel, { tenantId, key: 'coordinator-head' }, {
-      name: 'Coordinator Head', minAge: 22, orgRole: 'COORDINATOR_HEAD', description: 'Coordinator lead',
-      permissions: [PERMISSIONS.TENANT_VIEW, PERMISSIONS.LEAD_VIEW, PERMISSIONS.LEAD_UPDATE, PERMISSIONS.HRM_EMPLOYEE_VIEW],
-    }),
-    coord: await upsert(HrmRoleModel, { tenantId, key: 'coordinator' }, {
-      name: 'Coordinator', minAge: 18, orgRole: 'COORDINATOR', description: 'Coordinator',
-      permissions: [PERMISSIONS.TENANT_VIEW, PERMISSIONS.LEAD_VIEW, PERMISSIONS.LEAD_CREATE],
     }),
   };
 
@@ -208,7 +182,7 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
     branchId: branchDocs[0].branch._id,
     departmentId: ops._id,
     designationId: desig.lh._id,
-    orgRole: 'LOCATION_HEAD',
+    orgRole: 'AREA_HEAD',
     roleId: roleDocs.location._id,
     scopeCityId: chennai._id,
     managerId: tnRegional._id,
@@ -232,7 +206,7 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
       branchId: b.branch._id,
       departmentId: ops._id,
       designationId: desig.bh._id,
-      orgRole: 'BRANCH_HEAD',
+      orgRole: 'BRANCH_MANAGER',
       roleId: roleDocs.branch._id,
       managerId: b.city._id === chennai._id ? chennaiLocation._id : tnRegional._id,
     });
@@ -260,7 +234,7 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
       branchId: b.branch._id,
       departmentId: sales._id,
       designationId: desig.exe._id,
-      orgRole: 'EXECUTIVE',
+      orgRole: 'ACQUISITION_MANAGER',
       roleId: roleDocs.executive._id,
       managerId: head._id,
       supervisorId: salesMgr._id,
@@ -275,53 +249,10 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
       branchId: b.branch._id,
       departmentId: sales._id,
       designationId: desig.exe._id,
-      orgRole: 'EXECUTIVE',
+      orgRole: 'ACQUISITION_MANAGER',
       roleId: roleDocs.executive._id,
       managerId: head._id,
       supervisorId: salesMgr._id,
-    });
-
-    await upsertEmp(tenantId, {
-      code: `MZ-${b.code}-ACC`,
-      firstName: ['Accounts', 'Finance', 'Ledger', 'Cash', 'Audit', 'Books', 'Pay'][index] || `Acc${n}`,
-      lastName: b.code,
-      email: `${b.code.toLowerCase()}.accounts@moneyzone.test`,
-      phone: `9000006${String(n).padStart(3, '0')}`,
-      branchId: b.branch._id,
-      departmentId: accountsDept._id,
-      designationId: desig.acc._id,
-      orgRole: 'ACCOUNTS',
-      roleId: roleDocs.accounts._id,
-      managerId: head._id,
-    });
-
-    const coordHead = await upsertEmp(tenantId, {
-      code: `MZ-${b.code}-CH`,
-      firstName: ['Coord', 'Desk', 'Hub', 'Link', 'Node', 'Gate', 'Post'][index] || `CH${n}`,
-      lastName: 'Head',
-      email: `${b.code.toLowerCase()}.coordhead@moneyzone.test`,
-      phone: `9000007${String(n).padStart(3, '0')}`,
-      branchId: b.branch._id,
-      departmentId: coordDept._id,
-      designationId: desig.ch._id,
-      orgRole: 'COORDINATOR_HEAD',
-      roleId: roleDocs.coordHead._id,
-      managerId: head._id,
-    });
-
-    await upsertEmp(tenantId, {
-      code: `MZ-${b.code}-CO`,
-      firstName: ['Coordinator', 'Helper', 'Assist', 'Support', 'Desk', 'Clerk', 'Aide'][index] || `CO${n}`,
-      lastName: b.code,
-      email: `${b.code.toLowerCase()}.coord@moneyzone.test`,
-      phone: `9000008${String(n).padStart(3, '0')}`,
-      branchId: b.branch._id,
-      departmentId: coordDept._id,
-      designationId: desig.co._id,
-      orgRole: 'COORDINATOR',
-      roleId: roleDocs.coord._id,
-      managerId: head._id,
-      supervisorId: coordHead._id,
     });
 
     teams.push({
@@ -469,7 +400,7 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
             detail: 'Onboarded into MoneyZone',
             fromDate: new Date('2024-01-15'),
             branchId: b.branch._id,
-            orgRole: emp.orgRole || 'EXECUTIVE',
+            orgRole: emp.orgRole || 'ACQUISITION_MANAGER',
             designationId: emp.designationId,
           },
         },
@@ -482,7 +413,7 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
             detail: `Assigned at ${b.name}`,
             fromDate: new Date('2025-04-01'),
             branchId: b.branch._id,
-            orgRole: emp.orgRole || 'EXECUTIVE',
+            orgRole: emp.orgRole || 'ACQUISITION_MANAGER',
             designationId: emp.designationId,
           },
         },
@@ -504,14 +435,6 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
     }
   }
 
-  const accountsPerms = [
-    PERMISSIONS.TENANT_VIEW,
-    PERMISSIONS.LEAD_VIEW,
-    PERMISSIONS.HRM_EMPLOYEE_VIEW,
-    PERMISSIONS.HRM_LEAVE_VIEW,
-    PERMISSIONS.HRM_ATTENDANCE_VIEW,
-    PERMISSIONS.BRANCH_VIEW,
-  ];
   const execPerms = [
     PERMISSIONS.TENANT_VIEW,
     PERMISSIONS.LEAD_VIEW,
@@ -579,21 +502,6 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
       },
     );
 
-    const accountsEmp = await EmployeeModel.findOne({
-      tenantId,
-      employeeCode: `MZ-${b.code}-ACC`,
-    }).exec();
-    if (accountsEmp) {
-      loginUsers.push({
-        email: `${code}.accounts@acme.test`,
-        firstName: String(accountsEmp.firstName),
-        lastName: String(accountsEmp.lastName),
-        employeeId: accountsEmp._id,
-        accessScope: 'BRANCH',
-        permissions: accountsPerms,
-      });
-    }
-
     // Friendly aliases for Vadapalani (primary demo branch)
     if (b.code === 'VDP') {
       loginUsers.push(
@@ -622,16 +530,6 @@ export async function seedRichDemo(tenantId: Id, passwordHash: string) {
           permissions: execPerms,
         },
       );
-      if (accountsEmp) {
-        loginUsers.push({
-          email: 'vadapalani.accounts@acme.test',
-          firstName: String(accountsEmp.firstName),
-          lastName: String(accountsEmp.lastName),
-          employeeId: accountsEmp._id,
-          accessScope: 'BRANCH',
-          permissions: accountsPerms,
-        });
-      }
     }
   }
 
@@ -704,7 +602,7 @@ async function upsertEmp(
       joiningDate: new Date('2024-01-15'),
       dateOfBirth: input.code.endsWith('-E1') || input.code.endsWith('-RH') ? birthdayToday : new Date('1992-06-01'),
       photoUrl: '',
-      workFromHome: input.orgRole === 'EXECUTIVE' || input.orgRole === 'COORDINATOR',
+      workFromHome: input.orgRole === 'ACQUISITION_MANAGER',
       status: 'ACTIVE',
       ...pay,
     },

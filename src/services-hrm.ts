@@ -166,8 +166,7 @@ export async function updateEmployee(req: Request) {
     orgRole: parsed.data.orgRole ?? employee.orgRole,
     employmentType:
       parsed.data.employmentType ??
-      (employee as { employmentType?: string }).employmentType ??
-      'INTERNAL',
+      asEmploymentType(employee.employmentType),
     managerId: parsed.data.managerId === undefined ? optionalId(employee.managerId) : parsed.data.managerId,
     supervisorId: parsed.data.supervisorId === undefined ? optionalId(employee.supervisorId) : parsed.data.supervisorId,
     joiningDate: parsed.data.joiningDate ?? employee.joiningDate.toISOString().slice(0, 10),
@@ -592,6 +591,10 @@ async function resolveEmployeeRefs(
   };
 }
 
+function asEmploymentType(value: unknown): 'INTERNAL' | 'CONTRACT' {
+  return value === 'CONTRACT' ? 'CONTRACT' : 'INTERNAL';
+}
+
 function resolveEmploymentType(
   orgRole: string,
   employmentType: 'INTERNAL' | 'CONTRACT' | undefined,
@@ -661,7 +664,7 @@ async function serializeEmployees(
       email: employee.email,
       phone: employee.phone,
       orgRole: employee.orgRole,
-      employmentType: (employee.employmentType as string) || 'INTERNAL',
+      employmentType: asEmploymentType(employee.employmentType),
       status: employee.status,
       joiningDate: employee.joiningDate,
       dateOfBirth: employee.dateOfBirth ?? null,

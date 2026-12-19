@@ -79,7 +79,7 @@ async function wipeAllData() {
     AnnouncementModel,
   ];
   for (const model of collections) {
-    await model.deleteMany({});
+    await (model as { deleteMany(filter: Record<string, never>): Promise<unknown> }).deleteMany({});
   }
   console.log('Cleared all collections');
 }

@@ -9,7 +9,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: WEB_ORIGIN
-        value: https://moneyy-zone.netlify.app
+        value: https://moneyy-zone.netlify.app,https://churchtiming.com,https://www.churchtiming.com
       - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET

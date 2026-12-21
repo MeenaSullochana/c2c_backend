@@ -30,28 +30,28 @@ companyRouter.get(
 );
 companyRouter.post(
   '/import',
-  requirePermission(PERMISSIONS.COMPANY_MANAGE),
+  requirePermission(PERMISSIONS.COMPANY_IMPORT),
   asyncHandler(async (req, res) => {
     res.json(await importCompanies(req));
   }),
 );
 companyRouter.post(
   '/',
-  requirePermission(PERMISSIONS.COMPANY_MANAGE),
+  requirePermission(PERMISSIONS.COMPANY_CREATE),
   asyncHandler(async (req, res) => {
     res.status(201).json(await createCompany(req));
   }),
 );
 companyRouter.patch(
   '/:id',
-  requirePermission(PERMISSIONS.COMPANY_MANAGE),
+  requirePermission(PERMISSIONS.COMPANY_UPDATE),
   asyncHandler(async (req, res) => {
     res.json(await updateCompany(req));
   }),
 );
 companyRouter.delete(
   '/:id',
-  requirePermission(PERMISSIONS.COMPANY_MANAGE),
+  requirePermission(PERMISSIONS.COMPANY_DELETE),
   asyncHandler(async (req, res) => {
     res.json(await deleteCompany(req));
   }),

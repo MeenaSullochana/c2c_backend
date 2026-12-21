@@ -10,8 +10,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "seed": "tsx src/seed.ts",
-    "test": "tsx --test src/company-rows.test.ts src/permissions.test.ts",
-    "test": "tsx --test src/company-rows.test.ts src/permissions.test.ts"
+    "db:local": "tsx scripts/local-mongo.mts",
+    "test": "tsx --test src/company-rows.test.ts src/permissions.test.ts src/permission-catalogue.test.ts"
   },
   "dependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -29,6 +29,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "mongodb-memory-server": "^12.1.0",
     "tsx": "^4.20.3"
   }
 }

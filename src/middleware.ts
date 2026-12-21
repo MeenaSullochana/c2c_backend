@@ -77,6 +77,17 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
+/** Passes when the user holds at least one of the listed permissions. */
+export function requireAnyPermission(...permissions: string[]) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const held = req.authUser?.permissions ?? [];
+    if (!permissions.some((permission) => held.includes(permission))) {
+      return res.status(403).json({ message: 'auth.forbidden' });
+    }
+    return next();
+  };
+}
+
 export function requirePermission(permission: string) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.authUser?.permissions.includes(permission)) {

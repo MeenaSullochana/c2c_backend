@@ -39,14 +39,14 @@ leadRouter.post(
 );
 leadRouter.get(
   '/reminders',
-  requirePermission(PERMISSIONS.LEAD_VIEW),
+  requirePermission(PERMISSIONS.LEAD_FOLLOWUP_VIEW),
   asyncHandler(async (req, res) => {
     res.json(await listReminders(req));
   }),
 );
 leadRouter.post(
   '/:id/reminders/complete',
-  requirePermission(PERMISSIONS.LEAD_UPDATE),
+  requirePermission(PERMISSIONS.LEAD_FOLLOWUP_CREATE),
   asyncHandler(async (req, res) => {
     res.json(await completeReminder(req));
   }),
@@ -67,14 +67,14 @@ leadRouter.patch(
 );
 leadRouter.get(
   '/:id/follow-ups',
-  requirePermission(PERMISSIONS.LEAD_VIEW),
+  requirePermission(PERMISSIONS.LEAD_FOLLOWUP_VIEW),
   asyncHandler(async (req, res) => {
     res.json(await listFollowUps(req));
   }),
 );
 leadRouter.post(
   '/:id/follow-ups',
-  requirePermission(PERMISSIONS.LEAD_UPDATE),
+  requirePermission(PERMISSIONS.LEAD_FOLLOWUP_CREATE),
   asyncHandler(async (req, res) => {
     res.status(201).json(await createFollowUp(req));
   }),

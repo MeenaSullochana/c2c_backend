@@ -36,13 +36,18 @@ const registerSchema = z.object({
   lastName: z.string().trim().min(1).max(80),
 });
 
-const loginSchema = z.object({
-  email: z.string().trim().email().max(255),
-  password: z.string().min(1).max(72),
-  tenantSlug: z.string().trim().min(1).max(80).optional(),
-  /** admin = web panel (Superadmin only); app = mobile/field roles */
-  client: z.enum(['admin', 'app']).optional(),
-});
+const loginSchema = z
+  .object({
+    /** Email address, or an employee code such as MZ-0001 / MC-0004. */
+    identifier: z.string().trim().min(1).max(255).optional(),
+    /** Kept for existing clients; same as `identifier`. */
+    email: z.string().trim().min(1).max(255).optional(),
+    password: z.string().min(1).max(72),
+    tenantSlug: z.string().trim().min(1).max(80).optional(),
+    /** admin = web panel (Superadmin or granted staff); app = mobile/field roles */
+    client: z.enum(['admin', 'app']).optional(),
+  })
+  .refine((value) => Boolean(value.identifier || value.email), { message: 'validation.failed' });
 
 const refreshSchema = z.object({
   refreshToken: z.string().min(16),
@@ -104,10 +109,24 @@ authRouter.post('/login', async (req, res) => {
     return res.status(400).json({ message: 'validation.failed' });
   }
 
-  const email = parsed.data.email.toLowerCase();
-  const matches = await UserModel.find({ email, status: 'ACTIVE' })
-    .select('+passwordHash')
-    .exec();
+  const identifier = (parsed.data.identifier ?? parsed.data.email ?? '').trim();
+  const isEmail = identifier.includes('@');
+  const email = identifier.toLowerCase();
+  let matches;
+  if (isEmail) {
+    matches = await UserModel.find({ email, status: 'ACTIVE' }).select('+passwordHash').exec();
+  } else {
+    // Employee code login (e.g. MZ-0001). Codes are unique per tenant, so tenantSlug narrows it.
+    const employees = await EmployeeModel.find({ employeeCode: identifier.toUpperCase(), status: 'ACTIVE' })
+      .select('_id')
+      .lean()
+      .exec();
+    matches = employees.length
+      ? await UserModel.find({ employeeId: { $in: employees.map((row) => row._id) }, status: 'ACTIVE' })
+          .select('+passwordHash')
+          .exec()
+      : [];
+  }
 
   if (matches.length === 0) {
     return res.status(401).json({ message: 'auth.invalid_credentials' });
@@ -154,7 +173,7 @@ authRouter.post('/login', async (req, res) => {
     actorUserId: user._id,
     action: 'auth.login',
     resource: 'user',
-    metadata: { email, client: client ?? null },
+    metadata: { identifier: isEmail ? email : identifier.toUpperCase(), client: client ?? null },
   });
 
   const authPayload = await issueAuth(user, tenant);

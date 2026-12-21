@@ -4,6 +4,9 @@ import { asyncHandler, requireAuth, requirePermission } from './middleware';
 import {
   createLoginForEmployee,
   getAccessOverview,
+  previewUserAccess,
+  resetUserPassword,
+  setUserStatus,
   updateUserPermissions,
 } from './services-access';
 
@@ -27,5 +30,23 @@ accessRouter.patch(
   '/users/:id',
   asyncHandler(async (req, res) => {
     res.json(await updateUserPermissions(req));
+  }),
+);
+accessRouter.get(
+  '/users/:id/preview',
+  asyncHandler(async (req, res) => {
+    res.json(await previewUserAccess(req));
+  }),
+);
+accessRouter.post(
+  '/users/:id/reset-password',
+  asyncHandler(async (req, res) => {
+    res.json(await resetUserPassword(req));
+  }),
+);
+accessRouter.post(
+  '/users/:id/status',
+  asyncHandler(async (req, res) => {
+    res.json(await setUserStatus(req));
   }),
 );

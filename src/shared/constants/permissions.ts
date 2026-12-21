@@ -46,6 +46,76 @@ export const PERMISSIONS = {
   REVIEW_SUBMIT: 'review.submit',
   REVIEW_VIEW: 'review.view',
   REVIEW_MANAGE: 'review.manage',
+
+  // ---- Detailed catalogue (module.resource.action). Legacy keys above stay valid. ----
+  ROLE_CREATE: 'role.create',
+  ROLE_UPDATE: 'role.update',
+  ROLE_DELETE: 'role.delete',
+
+  HRM_EMPLOYEE_DELETE: 'hrm.employee.delete',
+  HRM_LEAVE_APPLY: 'hrm.leave.apply',
+  HRM_LEAVE_APPROVE: 'hrm.leave.approve',
+  HRM_ATTENDANCE_MARK: 'hrm.attendance.mark',
+  HRM_ATTENDANCE_EDIT: 'hrm.attendance.edit',
+  HRM_ATTENDANCE_EXPORT: 'hrm.attendance.export',
+  HRM_PAYROLL_VIEW: 'hrm.payroll.view',
+  HRM_PAYROLL_MANAGE: 'hrm.payroll.manage',
+  HRM_PAYSLIP_VIEW: 'hrm.payslip.view',
+  HRM_OFFER_LETTER_VIEW: 'hrm.offer_letter.view',
+  HRM_OFFER_LETTER_CREATE: 'hrm.offer_letter.create',
+  HRM_OFFER_LETTER_SEND: 'hrm.offer_letter.send',
+  HRM_OFFER_LETTER_REVOKE: 'hrm.offer_letter.revoke',
+  HRM_DOCUMENT_VIEW: 'hrm.document.view',
+  HRM_DOCUMENT_UPLOAD: 'hrm.document.upload',
+  HRM_DOCUMENT_DELETE: 'hrm.document.delete',
+
+  LEAD_DELETE: 'lead.delete',
+  LEAD_EXPORT: 'lead.export',
+  /** Change a lead's status. Only for the lead's own assignee (Superadmin may override). */
+  LEAD_STATUS_UPDATE: 'lead.status.update',
+  /** Assign or reassign leads inside your scope. */
+  LEAD_ASSIGN: 'lead.assign',
+  LEAD_FOLLOWUP_VIEW: 'lead.followup.view',
+  LEAD_FOLLOWUP_CREATE: 'lead.followup.create',
+
+  DIALER_USE: 'dialer.use',
+  DIALER_QUEUE_VIEW: 'dialer.queue.view',
+  DIALER_RECORDING_VIEW: 'dialer.recording.view',
+  DIALER_REPORT_VIEW: 'dialer.report.view',
+
+  LOAN_FORM_VIEW: 'loan_form.view',
+  LOAN_FORM_CREATE: 'loan_form.create',
+  LOAN_FORM_UPDATE: 'loan_form.update',
+  LOAN_FORM_SUBMIT: 'loan_form.submit',
+  LOAN_FORM_APPROVE: 'loan_form.approve',
+  LOAN_FORM_DELETE: 'loan_form.delete',
+
+  COMPANY_CREATE: 'company.create',
+  COMPANY_UPDATE: 'company.update',
+  COMPANY_DELETE: 'company.delete',
+  COMPANY_IMPORT: 'company.import',
+
+  REVIEW_APPROVE: 'review.approve',
+  REVIEW_DELETE: 'review.delete',
+
+  ALERT_VIEW: 'alert.view',
+  ALERT_CREATE: 'alert.create',
+  ALERT_MANAGE: 'alert.manage',
+  ALERT_BROADCAST: 'alert.broadcast',
+
+  REPORT_VIEW: 'report.view',
+  REPORT_EXPORT: 'report.export',
+
+  /** App entry plus one toggle per app module (menu is built from these). */
+  APP_ACCESS: 'app.access',
+  APP_MODULE_LEADS: 'app.module.leads',
+  APP_MODULE_DIALER: 'app.module.dialer',
+  APP_MODULE_ATTENDANCE: 'app.module.attendance',
+  APP_MODULE_HRM: 'app.module.hrm',
+  APP_MODULE_LOAN_FORM: 'app.module.loan_form',
+  APP_MODULE_COMPANY: 'app.module.company',
+  APP_MODULE_ALERTS: 'app.module.alerts',
+  APP_MODULE_REVIEW: 'app.module.review',
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

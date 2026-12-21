@@ -8,6 +8,11 @@ import { ApiException } from './http-error';
 import { requireAuth, requirePermission } from './middleware';
 import { TenantModel, UserModel } from './models';
 import { accessRouter } from './routes-access';
+import { appRouter } from './routes-app';
+import { alertRouter } from './routes-alerts';
+import { loanFormRouter } from './routes-loan-forms';
+import { offerLetterRouter } from './routes-offer-letters';
+import { dialerRouter } from './routes-dialer';
 import { authRouter } from './routes-auth';
 import { companyRouter } from './routes-company';
 import { reviewRouter } from './routes-reviews';
@@ -111,6 +116,11 @@ async function bootstrap() {
   app.use('/api/company-categories', companyRouter);
   app.use('/api/reviews', reviewRouter);
   app.use('/api/access', accessRouter);
+  app.use('/api/app', appRouter);
+  app.use('/api/alerts', alertRouter);
+  app.use('/api/loan-forms', loanFormRouter);
+  app.use('/api/offer-letters', offerLetterRouter);
+  app.use('/api/dialer', dialerRouter);
 
   app.get(
     '/api/users',

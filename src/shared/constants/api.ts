@@ -41,4 +41,9 @@ export const API_ROUTES = {
   ACCESS: '/access',
   WEBSITE_REVIEWS_PUBLIC: '/website/reviews/public',
   UPLOADS_IMAGE: '/uploads/image',
+  APP_BOOTSTRAP: '/app/bootstrap',
+  ALERTS: '/alerts',
+  LOAN_FORMS: '/loan-forms',
+  OFFER_LETTERS: '/offer-letters',
+  DIALER: '/dialer',
 } as const;

@@ -89,6 +89,10 @@ const hrmRoleSchema = new Schema(
       ],
     },
     permissions: { type: [String], required: true, default: [] },
+    /** ANY = Internal and Contract staff; otherwise only that employment type may hold the role. */
+    employmentType: { type: String, enum: ['ANY', 'INTERNAL', 'CONTRACT'], default: 'ANY' },
+    /** Empty = usable in every branch; otherwise only these branches (branch-specific roles). */
+    branchIds: { type: [Schema.Types.ObjectId], ref: 'Branch', default: [] },
   },
   { timestamps: true, collection: 'hrm_roles' },
 );

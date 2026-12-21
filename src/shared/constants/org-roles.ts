@@ -114,18 +114,199 @@ const ROLE_PERMISSIONS_BASE: Record<OrgRole, PermissionKey[]> = {
   ],
 };
 
-/** Every field role can browse company categories and submit Google reviews from the app. */
+/** Every field role can sign in to the app, browse company categories and submit Google reviews. */
 export const APP_BASELINE_PERMISSIONS: PermissionKey[] = [
+  PERMISSIONS.APP_ACCESS,
+  PERMISSIONS.APP_MODULE_COMPANY,
+  PERMISSIONS.APP_MODULE_REVIEW,
   PERMISSIONS.COMPANY_VIEW,
   PERMISSIONS.REVIEW_SUBMIT,
 ];
 
+const P = PERMISSIONS;
+
+const ALL_APP_MODULES: PermissionKey[] = [
+  P.APP_MODULE_LEADS,
+  P.APP_MODULE_DIALER,
+  P.APP_MODULE_ATTENDANCE,
+  P.APP_MODULE_HRM,
+  P.APP_MODULE_LOAN_FORM,
+  P.APP_MODULE_COMPANY,
+  P.APP_MODULE_ALERTS,
+  P.APP_MODULE_REVIEW,
+];
+
+/** Manager-level (read/approve/oversee) additions shared by Area, Regional and Business Head. */
+const OVERSIGHT_PERMISSIONS: PermissionKey[] = [
+  P.LEAD_ASSIGN,
+  P.LEAD_FOLLOWUP_VIEW,
+  P.LEAD_FOLLOWUP_CREATE,
+  P.DIALER_REPORT_VIEW,
+  P.HRM_ATTENDANCE_VIEW,
+  P.HRM_LEAVE_VIEW,
+  P.HRM_LEAVE_APPLY,
+  P.HRM_LEAVE_APPROVE,
+  P.HRM_PAYSLIP_VIEW,
+  P.HRM_OFFER_LETTER_VIEW,
+  P.LOAN_FORM_VIEW,
+  P.REVIEW_VIEW,
+  P.ALERT_VIEW,
+  P.ALERT_CREATE,
+  P.REPORT_VIEW,
+  ...ALL_APP_MODULES,
+];
+
+/**
+ * Detailed (module.resource.action) defaults, added on top of the legacy base above.
+ * Lead status changes belong to the Acquisition Manager only: managers can view, assign and
+ * follow up but do not get `lead.status.update`.
+ */
+const ROLE_PERMISSIONS_DETAILED: Record<OrgRole, PermissionKey[]> = {
+  ACQUISITION_MANAGER: [
+    P.LEAD_STATUS_UPDATE,
+    P.LEAD_FOLLOWUP_VIEW,
+    P.LEAD_FOLLOWUP_CREATE,
+    P.DIALER_USE,
+    P.HRM_ATTENDANCE_VIEW,
+    P.HRM_ATTENDANCE_MARK,
+    P.HRM_LEAVE_APPLY,
+    P.HRM_PAYSLIP_VIEW,
+    P.LOAN_FORM_VIEW,
+    P.LOAN_FORM_CREATE,
+    P.LOAN_FORM_UPDATE,
+    P.LOAN_FORM_SUBMIT,
+    P.ALERT_VIEW,
+    ...ALL_APP_MODULES,
+  ],
+  SALES_MANAGER: [
+    P.LEAD_ASSIGN,
+    P.LEAD_FOLLOWUP_VIEW,
+    P.LEAD_FOLLOWUP_CREATE,
+    P.DIALER_USE,
+    P.DIALER_QUEUE_VIEW,
+    P.DIALER_REPORT_VIEW,
+    P.HRM_ATTENDANCE_VIEW,
+    P.HRM_ATTENDANCE_MARK,
+    P.HRM_LEAVE_VIEW,
+    P.HRM_LEAVE_APPLY,
+    P.HRM_LEAVE_APPROVE,
+    P.HRM_PAYSLIP_VIEW,
+    P.LOAN_FORM_VIEW,
+    P.LOAN_FORM_APPROVE,
+    P.ALERT_VIEW,
+    P.ALERT_CREATE,
+    P.REPORT_VIEW,
+    ...ALL_APP_MODULES,
+  ],
+  BRANCH_MANAGER: [
+    ...OVERSIGHT_PERMISSIONS,
+    P.HRM_ATTENDANCE_MARK,
+    P.HRM_ATTENDANCE_EDIT,
+    P.DIALER_QUEUE_VIEW,
+    P.LOAN_FORM_APPROVE,
+  ],
+  AREA_HEAD: [...OVERSIGHT_PERMISSIONS],
+  REGIONAL_HEAD: [...OVERSIGHT_PERMISSIONS],
+  BUSINESS_HEAD: [
+    ...OVERSIGHT_PERMISSIONS,
+    P.LEAD_EXPORT,
+    P.ALERT_BROADCAST,
+    P.REPORT_EXPORT,
+    P.HRM_ATTENDANCE_EXPORT,
+  ],
+};
+
 export const DEFAULT_ORG_ROLE_PERMISSIONS: Record<OrgRole, PermissionKey[]> = Object.fromEntries(
   (Object.keys(ROLE_PERMISSIONS_BASE) as OrgRole[]).map((role) => [
     role,
-    [...new Set([...ROLE_PERMISSIONS_BASE[role], ...APP_BASELINE_PERMISSIONS])],
+    [
+      ...new Set([
+        ...ROLE_PERMISSIONS_BASE[role],
+        ...ROLE_PERMISSIONS_DETAILED[role],
+        ...APP_BASELINE_PERMISSIONS,
+      ]),
+    ],
   ]),
 ) as Record<OrgRole, PermissionKey[]>;
+
+export const EMPLOYMENT_TYPES = ['INTERNAL', 'CONTRACT'] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+/** A role can be limited to one employment type, or serve both. */
+export const ROLE_EMPLOYMENT_TYPES = ['ANY', ...EMPLOYMENT_TYPES] as const;
+export type RoleEmploymentType = (typeof ROLE_EMPLOYMENT_TYPES)[number];
+
+/** Contract staff never get payroll, payslip or offer-letter access by default. */
+export const CONTRACT_EXCLUDED_PERMISSIONS: PermissionKey[] = [
+  P.HRM_PAYROLL_VIEW,
+  P.HRM_PAYROLL_MANAGE,
+  P.HRM_PAYSLIP_VIEW,
+  P.HRM_OFFER_LETTER_VIEW,
+  P.HRM_OFFER_LETTER_CREATE,
+  P.HRM_OFFER_LETTER_SEND,
+  P.HRM_OFFER_LETTER_REVOKE,
+];
+
+/** Default permissions for a new login: role defaults minus anything Contract staff don't get. */
+export function defaultPermissionsFor(
+  orgRole: OrgRole,
+  employmentType: EmploymentType = 'INTERNAL',
+): PermissionKey[] {
+  const base = DEFAULT_ORG_ROLE_PERMISSIONS[orgRole];
+  if (employmentType !== 'CONTRACT') return [...base];
+  const excluded = new Set<string>(CONTRACT_EXCLUDED_PERMISSIONS);
+  return base.filter((key) => !excluded.has(key));
+}
+
+/**
+ * Old coarse keys that were split into detailed ones. Anyone holding the old key keeps the
+ * behaviour they had (backward compatibility); the new keys let a Superadmin tighten it later.
+ */
+export const LEGACY_PERMISSION_EXPANSION: Record<string, PermissionKey[]> = {
+  [P.COMPANY_MANAGE]: [P.COMPANY_CREATE, P.COMPANY_UPDATE, P.COMPANY_DELETE, P.COMPANY_IMPORT],
+  [P.REVIEW_MANAGE]: [P.REVIEW_APPROVE, P.REVIEW_DELETE],
+  [P.HRM_LEAVE_MANAGE]: [P.HRM_LEAVE_APPROVE],
+  [P.HRM_LEAVE_VIEW]: [P.HRM_LEAVE_APPLY],
+  [P.HRM_ATTENDANCE_VIEW]: [P.HRM_ATTENDANCE_MARK],
+  [P.HRM_ATTENDANCE_MANAGE]: [P.HRM_ATTENDANCE_EDIT, P.HRM_ATTENDANCE_EXPORT],
+  [P.HRM_EMPLOYEE_VIEW]: [P.HRM_PAYROLL_VIEW, P.HRM_PAYSLIP_VIEW],
+  [P.LEAD_VIEW]: [P.LEAD_FOLLOWUP_VIEW],
+  [P.LEAD_UPDATE]: [P.LEAD_FOLLOWUP_CREATE],
+  [P.ROLE_MANAGE]: [P.ROLE_CREATE, P.ROLE_UPDATE, P.ROLE_DELETE],
+};
+
+/** Adds the detailed keys implied by any legacy key (never removes anything). */
+export function expandLegacyPermissions(permissions: readonly string[]): string[] {
+  const result = new Set(permissions);
+  for (const permission of permissions) {
+    for (const extra of LEGACY_PERMISSION_EXPANSION[permission] ?? []) {
+      result.add(extra);
+    }
+  }
+  return [...result];
+}
+
+type Actor = {
+  roleKeys?: string[] | null;
+  permissions?: string[] | null;
+  employeeId?: string | null;
+};
+
+/**
+ * Who may change a lead's status: needs `lead.status.update` AND must be the lead's assignee.
+ * Superadmin may always override (they have no employee record).
+ */
+export function canChangeLeadStatus(actor: Actor, assignedEmployeeId?: string | null): boolean {
+  if (isSuperAdmin(actor.roleKeys)) return true;
+  if (!actor.permissions?.includes(PERMISSIONS.LEAD_STATUS_UPDATE)) return false;
+  return Boolean(actor.employeeId && assignedEmployeeId && actor.employeeId === assignedEmployeeId);
+}
+
+/** Leave decisions need `hrm.leave.approve` and may never be self-approved. */
+export function canDecideLeave(actor: Actor, leaveEmployeeId: string): boolean {
+  if (isSuperAdmin(actor.roleKeys)) return true;
+  if (!actor.permissions?.includes(PERMISSIONS.HRM_LEAVE_APPROVE)) return false;
+  return !actor.employeeId || actor.employeeId !== leaveEmployeeId;
+}
 
 export type AuthClient = 'admin' | 'app';
 

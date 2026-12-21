@@ -24,6 +24,7 @@ import {
   MANAGER_ORG_ROLES,
   PERMISSIONS,
   SUPERVISOR_ORG_ROLES,
+  canDecideLeave,
   normalizeOrgRole,
 } from './shared';
 
@@ -343,6 +344,15 @@ export async function decideLeave(req: Request, status: 'APPROVED' | 'REJECTED')
     throw new ApiException(409, 'hrm.leave_already_decided');
   }
   await assertEmployeeInAccess(req, String(row.employeeId));
+  const auth = req.authUser!;
+  if (
+    !canDecideLeave(
+      { roleKeys: auth.roleKeys, permissions: auth.permissions, employeeId: auth.employeeId ?? null },
+      String(row.employeeId),
+    )
+  ) {
+    throw new ApiException(403, 'hrm.leave_self_decision');
+  }
   row.status = status;
   row.decidedBy = new mongoose.Types.ObjectId(req.authUser!.id);
   row.decidedAt = new Date();
@@ -551,6 +561,13 @@ async function resolveEmployeeRefs(
     }
     if (role.orgRole !== data.orgRole) {
       throw new ApiException(400, 'hrm.role_org_mismatch');
+    }
+    const roleEmployment = role.employmentType ?? 'ANY';
+    if (roleEmployment !== 'ANY' && roleEmployment !== (data.employmentType ?? 'INTERNAL')) {
+      throw new ApiException(400, 'hrm.role_employment_mismatch');
+    }
+    if ((role.branchIds ?? []).length > 0 && !role.branchIds.some((id) => String(id) === String(branch._id))) {
+      throw new ApiException(400, 'hrm.role_branch_mismatch');
     }
     if (dateOfBirth) {
       const age = yearsBetween(dateOfBirth, new Date());

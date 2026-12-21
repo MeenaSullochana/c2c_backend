@@ -15,7 +15,33 @@ import {
 } from './models-business';
 import { applyLeadAccessFilter, namedId, parseObjectId, resolveLeadAccess, tenantObjectId } from './scope';
 import mongoose from 'mongoose';
-import { CALLED_STATUSES, CONNECTED_STATUSES, LEAD_STATUSES, LOAN_TYPES } from './shared';
+import {
+  CALLED_STATUSES,
+  CONNECTED_STATUSES,
+  LEAD_STATUSES,
+  LOAN_TYPES,
+  PERMISSIONS,
+  canChangeLeadStatus,
+} from './shared';
+
+function actorOf(req: Request) {
+  const auth = req.authUser!;
+  return { roleKeys: auth.roleKeys, permissions: auth.permissions, employeeId: auth.employeeId ?? null };
+}
+
+/** Status changes: `lead.status.update` + must be the lead's assignee (Superadmin may override). */
+function assertCanChangeStatus(req: Request, assignedEmployeeId?: string | null) {
+  if (!canChangeLeadStatus(actorOf(req), assignedEmployeeId ?? null)) {
+    throw new ApiException(403, 'lead.status_forbidden');
+  }
+}
+
+/** (Re)assigning a lead to someone else needs `lead.assign`. */
+function assertCanAssign(req: Request) {
+  if (!req.authUser!.permissions.includes(PERMISSIONS.LEAD_ASSIGN)) {
+    throw new ApiException(403, 'lead.assign_forbidden');
+  }
+}
 
 const leadStatus = z.enum(LEAD_STATUSES as unknown as [string, ...string[]]);
 const loanType = z.enum(LOAN_TYPES as unknown as [string, ...string[]]);
@@ -97,8 +123,21 @@ export async function createLead(req: Request) {
     throw new ApiException(400, 'validation.failed');
   }
   const tenantId = tenantObjectId(req);
+  const createAccess = await resolveLeadAccess(req);
+  const ownEmployeeId = req.authUser!.employeeId ?? null;
+  // Assigning to someone other than yourself needs `lead.assign`.
+  if (parsed.data.assignedEmployeeId && parsed.data.assignedEmployeeId !== ownEmployeeId) {
+    assertCanAssign(req);
+  }
   const refs = await resolveLeadRefs(tenantId, parsed.data);
+  // A field user creating a lead without choosing an assignee owns it (otherwise they could not see it).
+  if (!refs.assignedEmployeeId && createAccess.scope === 'SELF' && createAccess.employeeId) {
+    refs.assignedEmployeeId = new mongoose.Types.ObjectId(createAccess.employeeId);
+  }
   const status = parsed.data.status ?? 'NOT_CALLED';
+  if (status !== 'NOT_CALLED' || parsed.data.called || parsed.data.connected) {
+    assertCanChangeStatus(req, refs.assignedEmployeeId ? String(refs.assignedEmployeeId) : null);
+  }
   const flags = deriveFlags(status, parsed.data.called, parsed.data.connected);
   const lead = await LeadModel.create({
     tenantId,
@@ -130,6 +169,20 @@ export async function updateLead(req: Request) {
   ).exec();
   if (!lead) {
     throw new ApiException(404, 'lead.not_found');
+  }
+  const currentAssignee = lead.assignedEmployeeId ? String(lead.assignedEmployeeId) : null;
+  if (
+    (parsed.data.status !== undefined && parsed.data.status !== lead.status) ||
+    (parsed.data.called !== undefined && parsed.data.called !== lead.called) ||
+    (parsed.data.connected !== undefined && parsed.data.connected !== lead.connected)
+  ) {
+    assertCanChangeStatus(req, currentAssignee);
+  }
+  if (
+    parsed.data.assignedEmployeeId !== undefined &&
+    (parsed.data.assignedEmployeeId ?? null) !== currentAssignee
+  ) {
+    assertCanAssign(req);
   }
   const merged = {
     name: parsed.data.name ?? lead.name,
@@ -220,6 +273,9 @@ export async function createFollowUp(req: Request) {
   ).exec();
   if (!lead) {
     throw new ApiException(404, 'lead.not_found');
+  }
+  if (parsed.data.status && parsed.data.status !== lead.status) {
+    assertCanChangeStatus(req, lead.assignedEmployeeId ? String(lead.assignedEmployeeId) : null);
   }
   if (
     (parsed.data.status === 'LOGIN_APPROVED' || parsed.data.status === 'LOGIN_REJECTED') &&

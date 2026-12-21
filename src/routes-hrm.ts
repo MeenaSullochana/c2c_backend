@@ -18,7 +18,7 @@ import {
   listLeaveTypes,
   updateEmployee,
 } from './services-hrm';
-import { createRole, listRoles, updateRole } from './services-roles';
+import { createRole, deleteRole, listRoles, updateRole } from './services-roles';
 import { listPayrollSummary, listPayslips, listWorkInfo, getPayslip, getWorkInfoDetail } from './services-payroll';
 
 export const hrmRouter = Router();
@@ -61,16 +61,23 @@ hrmRouter.get(
 );
 hrmRouter.post(
   '/roles',
-  requirePermission(PERMISSIONS.ROLE_MANAGE),
+  requirePermission(PERMISSIONS.ROLE_CREATE),
   asyncHandler(async (req, res) => {
     res.status(201).json(await createRole(req));
   }),
 );
 hrmRouter.patch(
   '/roles/:id',
-  requirePermission(PERMISSIONS.ROLE_MANAGE),
+  requirePermission(PERMISSIONS.ROLE_UPDATE),
   asyncHandler(async (req, res) => {
     res.json(await updateRole(req));
+  }),
+);
+hrmRouter.delete(
+  '/roles/:id',
+  requirePermission(PERMISSIONS.ROLE_DELETE),
+  asyncHandler(async (req, res) => {
+    res.json(await deleteRole(req));
   }),
 );
 hrmRouter.get(
@@ -124,21 +131,21 @@ hrmRouter.get(
 );
 hrmRouter.post(
   '/leaves',
-  requirePermission(PERMISSIONS.HRM_LEAVE_VIEW),
+  requirePermission(PERMISSIONS.HRM_LEAVE_APPLY),
   asyncHandler(async (req, res) => {
     res.status(201).json(await createLeave(req));
   }),
 );
 hrmRouter.post(
   '/leaves/:id/approve',
-  requirePermission(PERMISSIONS.HRM_LEAVE_MANAGE),
+  requirePermission(PERMISSIONS.HRM_LEAVE_APPROVE),
   asyncHandler(async (req, res) => {
     res.json(await decideLeave(req, 'APPROVED'));
   }),
 );
 hrmRouter.post(
   '/leaves/:id/reject',
-  requirePermission(PERMISSIONS.HRM_LEAVE_MANAGE),
+  requirePermission(PERMISSIONS.HRM_LEAVE_APPROVE),
   asyncHandler(async (req, res) => {
     res.json(await decideLeave(req, 'REJECTED'));
   }),
@@ -152,14 +159,14 @@ hrmRouter.get(
 );
 hrmRouter.post(
   '/attendance/clock-in',
-  requirePermission(PERMISSIONS.HRM_ATTENDANCE_VIEW),
+  requirePermission(PERMISSIONS.HRM_ATTENDANCE_MARK),
   asyncHandler(async (req, res) => {
     res.status(201).json(await clockAttendance(req, 'in'));
   }),
 );
 hrmRouter.post(
   '/attendance/clock-out',
-  requirePermission(PERMISSIONS.HRM_ATTENDANCE_VIEW),
+  requirePermission(PERMISSIONS.HRM_ATTENDANCE_MARK),
   asyncHandler(async (req, res) => {
     res.json(await clockAttendance(req, 'out'));
   }),
@@ -180,21 +187,21 @@ hrmRouter.get(
 );
 hrmRouter.get(
   '/payroll',
-  requirePermission(PERMISSIONS.HRM_EMPLOYEE_VIEW),
+  requirePermission(PERMISSIONS.HRM_PAYROLL_VIEW),
   asyncHandler(async (req, res) => {
     res.json(await listPayrollSummary(req));
   }),
 );
 hrmRouter.get(
   '/payslips',
-  requirePermission(PERMISSIONS.HRM_EMPLOYEE_VIEW),
+  requirePermission(PERMISSIONS.HRM_PAYSLIP_VIEW),
   asyncHandler(async (req, res) => {
     res.json(await listPayslips(req));
   }),
 );
 hrmRouter.get(
   '/payslips/:id',
-  requirePermission(PERMISSIONS.HRM_EMPLOYEE_VIEW),
+  requirePermission(PERMISSIONS.HRM_PAYSLIP_VIEW),
   asyncHandler(async (req, res) => {
     res.json(await getPayslip(req));
   }),

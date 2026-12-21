@@ -48,21 +48,21 @@ reviewRouter.get(
 );
 reviewRouter.post(
   '/admin',
-  requirePermission(PERMISSIONS.REVIEW_MANAGE),
+  requirePermission(PERMISSIONS.REVIEW_APPROVE),
   asyncHandler(async (req, res) => {
     res.status(201).json(await createReview(req));
   }),
 );
 reviewRouter.patch(
   '/:id',
-  requirePermission(PERMISSIONS.REVIEW_MANAGE),
+  requirePermission(PERMISSIONS.REVIEW_APPROVE),
   asyncHandler(async (req, res) => {
     res.json(await updateReview(req));
   }),
 );
 reviewRouter.delete(
   '/:id',
-  requirePermission(PERMISSIONS.REVIEW_MANAGE),
+  requirePermission(PERMISSIONS.REVIEW_DELETE),
   asyncHandler(async (req, res) => {
     res.json(await deleteReview(req));
   }),

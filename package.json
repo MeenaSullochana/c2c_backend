@@ -9,7 +9,9 @@
     "dev": "tsx src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "seed": "tsx src/seed.ts"
+    "seed": "tsx src/seed.ts",
+    "test": "tsx --test src/company-rows.test.ts src/permissions.test.ts",
+    "test": "tsx --test src/company-rows.test.ts src/permissions.test.ts"
   },
   "dependencies": {
     "@types/bcryptjs": "^2.4.6",

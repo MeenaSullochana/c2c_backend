@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { UserModel, TenantModel } from './models';
 import { verifyAccessToken } from './auth-utils';
 import type { AccessScope } from './shared';
-import { ROLE_KEYS } from './shared';
+import { ROLE_KEYS, effectivePermissions } from './shared';
 
 export function asyncHandler(
   handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>,
@@ -67,7 +67,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       status: user.status,
       locale: user.locale,
       roleKeys: user.roleKeys,
-      permissions: user.permissions,
+      permissions: effectivePermissions(user),
       employeeId: user.employeeId ? String(user.employeeId) : undefined,
       accessScope,
     };

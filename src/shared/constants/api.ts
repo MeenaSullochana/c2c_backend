@@ -36,5 +36,9 @@ export const API_ROUTES = {
   WEBSITE_ENQUIRIES_PUBLIC: '/website/enquiries/public',
   WEBSITE_ANNOUNCEMENTS: '/website/announcements',
   WEBSITE_BIRTHDAYS: '/website/birthdays/today',
+  COMPANY_CATEGORIES: '/company-categories',
+  REVIEWS: '/reviews',
+  ACCESS: '/access',
+  WEBSITE_REVIEWS_PUBLIC: '/website/reviews/public',
   UPLOADS_IMAGE: '/uploads/image',
 } as const;

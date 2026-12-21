@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { PERMISSIONS } from './shared';
 import { asyncHandler, requireAuth, requirePermission } from './middleware';
+import { listPublicReviews } from './services-reviews';
 import {
   createAnnouncement,
   createBank,
@@ -26,6 +27,12 @@ websiteRouter.post(
   '/enquiries/public',
   asyncHandler(async (req, res) => {
     res.status(201).json(await createEnquiry(req));
+  }),
+);
+websiteRouter.get(
+  '/reviews/public',
+  asyncHandler(async (req, res) => {
+    res.json(await listPublicReviews(req));
   }),
 );
 

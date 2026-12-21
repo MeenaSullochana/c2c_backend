@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from './config';
 import { RefreshTokenModel } from './models';
+import { effectivePermissions } from './shared';
 
 export function hashPassword(plain: string): Promise<string> {
   return bcrypt.hash(plain, 12);
@@ -63,6 +64,7 @@ export function publicUser(user: {
   supportPhone?: string;
   address?: string;
   website?: string;
+  googleReviewUrl?: string;
 }, scopeMeta?: {
   employeeId?: string | null;
   accessScope?: string;
@@ -81,7 +83,7 @@ export function publicUser(user: {
     status: user.status,
     locale: user.locale,
     roleKeys: user.roleKeys,
-    permissions: user.permissions,
+    permissions: effectivePermissions(user),
     employeeId: scopeMeta?.employeeId ?? (user.employeeId ? String(user.employeeId) : null),
     accessScope: scopeMeta?.accessScope ?? user.accessScope ?? 'ALL',
     orgRole: scopeMeta?.orgRole ?? null,
@@ -106,6 +108,7 @@ export function publicTenant(tenant: {
   supportPhone?: string;
   address?: string;
   website?: string;
+  googleReviewUrl?: string;
 }) {
   return {
     id: String(tenant._id),
@@ -120,5 +123,6 @@ export function publicTenant(tenant: {
     supportPhone: tenant.supportPhone || '',
     address: tenant.address || '',
     website: tenant.website || '',
+    googleReviewUrl: tenant.googleReviewUrl || '',
   };
 }

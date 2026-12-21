@@ -39,6 +39,13 @@ export const PERMISSIONS = {
   LEAD_CREATE: 'lead.create',
   LEAD_UPDATE: 'lead.update',
   LEAD_IMPORT: 'lead.import',
+  /** Lets a non-Superadmin sign in to the admin panel (Superadmin always can). */
+  ADMIN_PANEL_ACCESS: 'admin.panel.access',
+  COMPANY_VIEW: 'company.view',
+  COMPANY_MANAGE: 'company.manage',
+  REVIEW_SUBMIT: 'review.submit',
+  REVIEW_VIEW: 'review.view',
+  REVIEW_MANAGE: 'review.manage',
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

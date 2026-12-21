@@ -7,7 +7,11 @@ import { connectDb } from './db';
 import { ApiException } from './http-error';
 import { requireAuth, requirePermission } from './middleware';
 import { TenantModel, UserModel } from './models';
+import { accessRouter } from './routes-access';
 import { authRouter } from './routes-auth';
+import { companyRouter } from './routes-company';
+import { reviewRouter } from './routes-reviews';
+import { runMigrations } from './migrations';
 import { dashboardRouter } from './routes-dashboard';
 import { hrmRouter } from './routes-hrm';
 import { leadRouter } from './routes-leads';
@@ -59,6 +63,7 @@ function isAllowedOrigin(origin: string | undefined, origins: Set<string>): bool
 
 async function bootstrap() {
   await connectDb();
+  await runMigrations();
 
   const origins = allowedOrigins();
   const app = express();
@@ -103,6 +108,9 @@ async function bootstrap() {
   app.use('/api/hrm', hrmRouter);
   app.use('/api/leads', leadRouter);
   app.use('/api/website', websiteRouter);
+  app.use('/api/company-categories', companyRouter);
+  app.use('/api/reviews', reviewRouter);
+  app.use('/api/access', accessRouter);
 
   app.get(
     '/api/users',
@@ -143,7 +151,14 @@ async function bootstrap() {
         return res.status(404).json({ message: 'tenant.not_found' });
       }
       const body = req.body as Record<string, unknown>;
-      const fields = ['name', 'brandName', 'tagline', 'logoUrl', 'supportEmail', 'supportPhone', 'address', 'website', 'locale'] as const;
+      if (
+        typeof body.googleReviewUrl === 'string' &&
+        body.googleReviewUrl.trim() &&
+        !/^https:\/\//i.test(body.googleReviewUrl.trim())
+      ) {
+        return res.status(400).json({ message: 'validation.failed' });
+      }
+      const fields = ['name', 'brandName', 'tagline', 'logoUrl', 'supportEmail', 'supportPhone', 'address', 'website', 'googleReviewUrl', 'locale'] as const;
       for (const field of fields) {
         if (typeof body[field] === 'string') {
           (tenant as unknown as Record<string, string>)[field] = body[field] as string;

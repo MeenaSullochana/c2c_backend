@@ -13,6 +13,8 @@ const tenantSchema = new Schema(
     supportPhone: { type: String, trim: true, default: '' },
     address: { type: String, trim: true, default: '' },
     website: { type: String, trim: true, default: '' },
+    /** Public Google review page the app shares with customers. */
+    googleReviewUrl: { type: String, trim: true, default: '' },
   },
   { timestamps: true, collection: 'tenants' },
 );
@@ -68,6 +70,14 @@ const auditLogSchema = new Schema(
   { timestamps: true, collection: 'audit_logs' },
 );
 
+const migrationSchema = new Schema(
+  {
+    name: { type: String, required: true, unique: true },
+    appliedAt: { type: Date, required: true, default: () => new Date() },
+  },
+  { collection: 'migrations' },
+);
+
 export type Tenant = InferSchemaType<typeof tenantSchema> & { _id: mongoose.Types.ObjectId };
 export type User = InferSchemaType<typeof userSchema> & { _id: mongoose.Types.ObjectId };
 
@@ -79,3 +89,5 @@ export const RefreshTokenModel =
   mongoose.models.RefreshToken ?? mongoose.model('RefreshToken', refreshTokenSchema);
 export const AuditLogModel =
   mongoose.models.AuditLog ?? mongoose.model('AuditLog', auditLogSchema);
+export const MigrationModel =
+  mongoose.models.Migration ?? mongoose.model('Migration', migrationSchema);

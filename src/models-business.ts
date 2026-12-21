@@ -358,6 +358,53 @@ const announcementSchema = new Schema(
   { timestamps: true, collection: 'announcements' },
 );
 
+/** Bank + company + category rows uploaded from Excel; the app reads them through the API. */
+const companyCategorySchema = new Schema(
+  {
+    tenantId: tenantRef,
+    bankName: { type: String, required: true, trim: true },
+    companyName: { type: String, required: true, trim: true },
+    companyCategory: { type: String, required: true, trim: true },
+    /** Lower-cased lookup keys so re-importing the same bank + company updates the row. */
+    bankKey: { type: String, required: true },
+    companyKey: { type: String, required: true },
+    status: { type: String, enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE' },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: true, collection: 'company_categories' },
+);
+companyCategorySchema.index({ tenantId: 1, bankKey: 1, companyKey: 1 }, { unique: true });
+companyCategorySchema.index({ tenantId: 1, companyCategory: 1 });
+
+/** Reviews shared from the app; shown on the website once an admin approves them. */
+const googleReviewSchema = new Schema(
+  {
+    tenantId: tenantRef,
+    reviewerName: { type: String, required: true, trim: true },
+    rating: { type: Number, required: true, min: 1, max: 5 },
+    comment: { type: String, required: true, trim: true },
+    city: { type: String, trim: true, default: '' },
+    loanType: { type: String, trim: true, default: '' },
+    /** Link to the customer's review on Google (or a screenshot URL), if provided. */
+    reviewUrl: { type: String, trim: true, default: '' },
+    source: { type: String, enum: ['APP', 'ADMIN'], default: 'APP' },
+    status: { type: String, enum: ['PENDING', 'APPROVED', 'REJECTED'], default: 'PENDING', index: true },
+    submittedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    submittedByName: { type: String, trim: true, default: '' },
+    decidedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    decidedAt: { type: Date },
+  },
+  { timestamps: true, collection: 'google_reviews' },
+);
+googleReviewSchema.index({ tenantId: 1, status: 1, createdAt: -1 });
+
+export type CompanyCategoryDoc = InferSchemaType<typeof companyCategorySchema> & {
+  _id: mongoose.Types.ObjectId;
+};
+export type GoogleReviewDoc = InferSchemaType<typeof googleReviewSchema> & {
+  _id: mongoose.Types.ObjectId;
+};
+
 export type CountryDoc = InferSchemaType<typeof countrySchema> & { _id: mongoose.Types.ObjectId };
 export type StateDoc = InferSchemaType<typeof stateSchema> & { _id: mongoose.Types.ObjectId };
 export type CityDoc = InferSchemaType<typeof citySchema> & { _id: mongoose.Types.ObjectId };
@@ -411,5 +458,10 @@ export const BankModel: Model<BankDoc> =
   mongoose.models.Bank ?? mongoose.model<BankDoc>('Bank', bankSchema);
 export const EnquiryModel: Model<EnquiryDoc> =
   mongoose.models.Enquiry ?? mongoose.model<EnquiryDoc>('Enquiry', enquirySchema);
+export const CompanyCategoryModel: Model<CompanyCategoryDoc> =
+  mongoose.models.CompanyCategory ??
+  mongoose.model<CompanyCategoryDoc>('CompanyCategory', companyCategorySchema);
+export const GoogleReviewModel: Model<GoogleReviewDoc> =
+  mongoose.models.GoogleReview ?? mongoose.model<GoogleReviewDoc>('GoogleReview', googleReviewSchema);
 export const AnnouncementModel: Model<AnnouncementDoc> =
   mongoose.models.Announcement ?? mongoose.model<AnnouncementDoc>('Announcement', announcementSchema);

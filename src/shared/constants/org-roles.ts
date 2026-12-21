@@ -56,7 +56,7 @@ export const MANAGER_ORG_ROLES: OrgRole[] = [
 
 export const SUPERVISOR_ORG_ROLES: OrgRole[] = ['SALES_MANAGER', 'BRANCH_MANAGER'];
 
-export const DEFAULT_ORG_ROLE_PERMISSIONS: Record<OrgRole, PermissionKey[]> = {
+const ROLE_PERMISSIONS_BASE: Record<OrgRole, PermissionKey[]> = {
   BUSINESS_HEAD: [
     PERMISSIONS.TENANT_VIEW,
     PERMISSIONS.LOCATION_VIEW,
@@ -114,17 +114,46 @@ export const DEFAULT_ORG_ROLE_PERMISSIONS: Record<OrgRole, PermissionKey[]> = {
   ],
 };
 
+/** Every field role can browse company categories and submit Google reviews from the app. */
+export const APP_BASELINE_PERMISSIONS: PermissionKey[] = [
+  PERMISSIONS.COMPANY_VIEW,
+  PERMISSIONS.REVIEW_SUBMIT,
+];
+
+export const DEFAULT_ORG_ROLE_PERMISSIONS: Record<OrgRole, PermissionKey[]> = Object.fromEntries(
+  (Object.keys(ROLE_PERMISSIONS_BASE) as OrgRole[]).map((role) => [
+    role,
+    [...new Set([...ROLE_PERMISSIONS_BASE[role], ...APP_BASELINE_PERMISSIONS])],
+  ]),
+) as Record<OrgRole, PermissionKey[]>;
+
 export type AuthClient = 'admin' | 'app';
 
 export function isSuperAdmin(roleKeys: string[] | undefined | null): boolean {
   return Boolean(roleKeys?.includes(ROLE_KEYS.TENANT_OWNER) || roleKeys?.includes(ROLE_KEYS.TENANT_ADMIN));
 }
 
+/** Superadmin has every permission, always (not just what is stored on the user). */
+export function effectivePermissions(input: {
+  roleKeys?: string[] | null;
+  permissions?: string[] | null;
+}): string[] {
+  if (isSuperAdmin(input.roleKeys)) {
+    return Object.values(PERMISSIONS);
+  }
+  return [...(input.permissions ?? [])];
+}
+
+/** Superadmin, or any user the Superadmin granted `admin.panel.access`. */
 export function canAccessAdminPanel(input: {
   roleKeys?: string[] | null;
   orgRole?: string | null;
+  permissions?: string[] | null;
 }): boolean {
-  return isSuperAdmin(input.roleKeys);
+  return (
+    isSuperAdmin(input.roleKeys) ||
+    Boolean(input.permissions?.includes(PERMISSIONS.ADMIN_PANEL_ACCESS))
+  );
 }
 
 export function canAccessApp(input: {

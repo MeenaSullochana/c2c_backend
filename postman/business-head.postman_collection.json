@@ -1,0 +1,2014 @@
+{
+  "info": {
+    "name": "MoneyZone: Business Head (employee app)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Every API the Business Head uses in the employee app. Run '1. Auth > Login' first; it stores the token. Business Head sees all employees (data scope ALL)."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "identifier",
+      "value": "business.head@acme.test"
+    },
+    {
+      "key": "password",
+      "value": "Password123!"
+    },
+    {
+      "key": "tenantSlug",
+      "value": "acme-hr"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "teamMemberId",
+      "value": ""
+    },
+    {
+      "key": "employeeId",
+      "value": ""
+    },
+    {
+      "key": "leadId",
+      "value": ""
+    },
+    {
+      "key": "leaveId",
+      "value": ""
+    },
+    {
+      "key": "leaveTypeId",
+      "value": ""
+    },
+    {
+      "key": "loanFormId",
+      "value": ""
+    },
+    {
+      "key": "offerId",
+      "value": ""
+    },
+    {
+      "key": "alertId",
+      "value": ""
+    },
+    {
+      "key": "branchId",
+      "value": ""
+    },
+    {
+      "key": "countryId",
+      "value": ""
+    },
+    {
+      "key": "stateId",
+      "value": ""
+    },
+    {
+      "key": "cityId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "description": "",
+      "item": [
+        {
+          "name": "Login (employee app)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Employee code (MZ-BH-01) or email. Saves accessToken for every other request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{identifier}}\",\n  \"password\": \"{{password}}\",\n  \"client\": \"app\",\n  \"tenantSlug\": \"{{tenantSlug}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('login ok', () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', res.tokens.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', res.tokens.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Get a new access token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.tokens) { pm.collectionVariables.set('accessToken', res.tokens.accessToken); pm.collectionVariables.set('refreshToken', res.tokens.refreshToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Profile, effective permissions, scope."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. App: profile and My team",
+      "description": "",
+      "item": [
+        {
+          "name": "Bootstrap (menu, modules, permissions)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/bootstrap",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "bootstrap"
+              ]
+            },
+            "description": "Needs app.access. The modules list drives the app menu (includes \"team\" for Business Head)."
+          }
+        },
+        {
+          "name": "My team: everyone under me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/team",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "team"
+              ]
+            },
+            "description": "Needs app.module.team + team.view. Business Head scope = ALL. Lead and call figures need team.performance.view."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d.members && d.members[0] && d.members[0].id;",
+                  "if (v) pm.collectionVariables.set('teamMemberId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My team: search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/team?search=karthik",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "team"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "karthik"
+                }
+              ]
+            },
+            "description": "Search by name, employee code or phone."
+          }
+        },
+        {
+          "name": "My team: filter by role",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/team?orgRole=BRANCH_MANAGER",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "team"
+              ],
+              "query": [
+                {
+                  "key": "orgRole",
+                  "value": "BRANCH_MANAGER"
+                }
+              ]
+            },
+            "description": "REGIONAL_HEAD, AREA_HEAD, BRANCH_MANAGER, SALES_MANAGER, ACQUISITION_MANAGER."
+          }
+        },
+        {
+          "name": "My team: filter by branch",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/team?branchId={{branchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "team"
+              ],
+              "query": [
+                {
+                  "key": "branchId",
+                  "value": "{{branchId}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "My team: include inactive",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/team?status=ALL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "team"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ALL"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "My team: one employee detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/app/team/{{teamMemberId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "team",
+                "{{teamMemberId}}"
+              ]
+            },
+            "description": "Profile, reporting line, login status, 14-day attendance, leaves, leads by status, calls (7 days)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Employees (hrm.employee.view)",
+      "description": "",
+      "item": [
+        {
+          "name": "List employees",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/employees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "employees"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d[0] && d[0].id;",
+                  "if (v) pm.collectionVariables.set('employeeId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List employees by branch",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/employees?branchId={{branchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "employees"
+              ],
+              "query": [
+                {
+                  "key": "branchId",
+                  "value": "{{branchId}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "List employees by role",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/employees?orgRole=ACQUISITION_MANAGER",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "employees"
+              ],
+              "query": [
+                {
+                  "key": "orgRole",
+                  "value": "ACQUISITION_MANAGER"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Work info list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/work-info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "work-info"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Work info of one employee",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/work-info/{{employeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "work-info",
+                "{{employeeId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Departments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/departments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "departments"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Designations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/designations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "designations"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Leads",
+      "description": "",
+      "item": [
+        {
+          "name": "List leads (scope ALL)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/leads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads"
+              ]
+            },
+            "description": "lead.view"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d[0] && d[0].id;",
+                  "if (v) pm.collectionVariables.set('leadId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List leads: filter by status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/leads?status=NOT_CALLED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "NOT_CALLED"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Lead detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/leads/{{leadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads",
+                "{{leadId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Create lead",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/leads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads"
+              ]
+            },
+            "description": "lead.create. Assigning to someone needs lead.assign (Business Head has it).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Customer\",\n  \"phone\": \"9000000001\",\n  \"email\": \"\",\n  \"loanType\": \"PL\",\n  \"source\": \"manual\",\n  \"countryId\": \"{{countryId}}\",\n  \"stateId\": \"{{stateId}}\",\n  \"cityId\": \"{{cityId}}\",\n  \"branchId\": \"{{branchId}}\",\n  \"assignedEmployeeId\": \"{{employeeId}}\",\n  \"notes\": \"Created from Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update lead details / reassign",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/leads/{{leadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads",
+                "{{leadId}}"
+              ]
+            },
+            "description": "lead.update. Changing the assignee needs lead.assign. Do NOT send status: only the assigned Acquisition Manager can change it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assignedEmployeeId\": \"{{employeeId}}\",\n  \"notes\": \"Reassigned by Business Head\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Follow-ups of a lead",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/leads/{{leadId}}/follow-ups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads",
+                "{{leadId}}",
+                "follow-ups"
+              ]
+            },
+            "description": "lead.followup.view"
+          }
+        },
+        {
+          "name": "Add follow-up note",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/leads/{{leadId}}/follow-ups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads",
+                "{{leadId}}",
+                "follow-ups"
+              ]
+            },
+            "description": "lead.followup.create. Adding \"status\" here is refused (403 lead.status_forbidden).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Checked with the team\",\n  \"nextFollowUpAt\": \"2027-01-05T10:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Due reminders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/leads/reminders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads",
+                "reminders"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Complete reminder",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/leads/{{leadId}}/reminders/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads",
+                "{{leadId}}",
+                "reminders",
+                "complete"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Import leads (CSV text)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/leads/import",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads",
+                "import"
+              ]
+            },
+            "description": "lead.import",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branchId\": \"{{branchId}}\",\n  \"files\": [\n    {\n      \"name\": \"leads.csv\",\n      \"csvText\": \"name,phone\\nAsha,9000000002\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Attendance and leave",
+      "description": "",
+      "item": [
+        {
+          "name": "Attendance (my scope)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/attendance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "attendance"
+              ]
+            },
+            "description": "hrm.attendance.view"
+          }
+        },
+        {
+          "name": "Attendance of one employee",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/attendance?employeeId={{employeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "attendance"
+              ],
+              "query": [
+                {
+                  "key": "employeeId",
+                  "value": "{{employeeId}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Clock in (myself)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/attendance/clock-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "attendance",
+                "clock-in"
+              ]
+            },
+            "description": "hrm.attendance.mark. Needs an employee record."
+          }
+        },
+        {
+          "name": "Clock out (myself)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/attendance/clock-out",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "attendance",
+                "clock-out"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Leave types",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/leave-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "leave-types"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d[0] && d[0].id;",
+                  "if (v) pm.collectionVariables.set('leaveTypeId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leave requests (my scope)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/leaves",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "leaves"
+              ]
+            },
+            "description": "hrm.leave.view"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const p = Array.isArray(d) ? d.find((x) => x.status === 'PENDING') : null;",
+                  "if (p) pm.collectionVariables.set('leaveId', p.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Apply for my own leave",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/leaves",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "leaves"
+              ]
+            },
+            "description": "hrm.leave.apply",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leaveTypeId\": \"{{leaveTypeId}}\",\n  \"startDate\": \"2027-01-10\",\n  \"endDate\": \"2027-01-11\",\n  \"reason\": \"Personal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Approve leave",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/leaves/{{leaveId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "leaves",
+                "{{leaveId}}",
+                "approve"
+              ]
+            },
+            "description": "hrm.leave.approve. You cannot approve your own leave (403 hrm.leave_self_decision).",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject leave",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/leaves/{{leaveId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "leaves",
+                "{{leaveId}}",
+                "reject"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Dialer reports",
+      "description": "",
+      "item": [
+        {
+          "name": "Team call report (7 days)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dialer/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dialer",
+                "report"
+              ]
+            },
+            "description": "dialer.report.view"
+          }
+        },
+        {
+          "name": "Team call report: date range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dialer/report?from=2026-12-01&to=2026-12-22",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dialer",
+                "report"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "to",
+                  "value": "{{employeeId}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Calls log of one employee",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dialer/calls?employeeId={{employeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dialer",
+                "calls"
+              ],
+              "query": [
+                {
+                  "key": "employeeId",
+                  "value": "{{employeeId}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Loan forms (view only)",
+      "description": "",
+      "item": [
+        {
+          "name": "List loan forms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-forms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-forms"
+              ]
+            },
+            "description": "loan_form.view"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d[0] && d[0].id;",
+                  "if (v) pm.collectionVariables.set('loanFormId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List: submitted only",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-forms?status=SUBMITTED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-forms"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "SUBMITTED"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Loan form detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-forms/{{loanFormId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-forms",
+                "{{loanFormId}}"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Offer letters (view only)",
+      "description": "",
+      "item": [
+        {
+          "name": "List offer letters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/offer-letters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offer-letters"
+              ]
+            },
+            "description": "hrm.offer_letter.view"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d[0] && d[0].id;",
+                  "if (v) pm.collectionVariables.set('offerId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Offer letter detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/offer-letters/{{offerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offer-letters",
+                "{{offerId}}"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Alerts",
+      "description": "",
+      "item": [
+        {
+          "name": "My inbox",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts"
+              ]
+            },
+            "description": "alert.view"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d.items && d.items[0] && d.items[0].id;",
+                  "if (v) pm.collectionVariables.set('alertId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark alert as read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}",
+                "read"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Send alert to everyone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts"
+              ]
+            },
+            "description": "alert.create + alert.broadcast (Business Head has both).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Month-end target\",\n  \"message\": \"Please close pending files by Friday.\",\n  \"severity\": \"INFO\",\n  \"audienceType\": \"ALL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Send alert to selected roles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Branch managers\",\n  \"message\": \"Review your branch numbers.\",\n  \"severity\": \"WARNING\",\n  \"audienceType\": \"ROLE\",\n  \"orgRoles\": [\n    \"BRANCH_MANAGER\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Send alert to selected branches",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Branch notice\",\n  \"message\": \"Office timing change.\",\n  \"severity\": \"INFO\",\n  \"audienceType\": \"BRANCH\",\n  \"branchIds\": [\n    \"{{branchId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Alerts I sent",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/sent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "sent"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Delete an alert I sent",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/{{alertId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "{{alertId}}"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Company, reviews, reports and locations",
+      "description": "",
+      "item": [
+        {
+          "name": "Company categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/company-categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "company-categories"
+              ]
+            },
+            "description": "company.view"
+          }
+        },
+        {
+          "name": "Company categories: meta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/company-categories/meta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "company-categories",
+                "meta"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Review config (Google review link)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "config"
+              ]
+            },
+            "description": "review.submit"
+          }
+        },
+        {
+          "name": "Submit a customer review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews"
+              ]
+            },
+            "description": "Stays PENDING until a Superadmin approves it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewerName\": \"Test Customer\",\n  \"rating\": 5,\n  \"comment\": \"Quick and helpful service.\",\n  \"city\": \"Chennai\",\n  \"loanType\": \"PL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "My review submissions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "mine"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "All reviews (view)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews"
+              ]
+            },
+            "description": "review.view"
+          }
+        },
+        {
+          "name": "Dashboard summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "summary"
+              ]
+            },
+            "description": "tenant.view"
+          }
+        },
+        {
+          "name": "C2C dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/c2c",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "c2c"
+              ]
+            },
+            "description": "lead.view"
+          }
+        },
+        {
+          "name": "Location tree",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/locations/tree",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "locations",
+                "tree"
+              ]
+            },
+            "description": "location.view"
+          }
+        },
+        {
+          "name": "Countries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/locations/countries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "locations",
+                "countries"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d[0] && d[0].id;",
+                  "if (v) pm.collectionVariables.set('countryId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "States",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/locations/states",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "locations",
+                "states"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d[0] && d[0].id;",
+                  "if (v) pm.collectionVariables.set('stateId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cities",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/locations/cities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "locations",
+                "cities"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d[0] && d[0].id;",
+                  "if (v) pm.collectionVariables.set('cityId', v);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Branches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches"
+              ]
+            },
+            "description": "branch.view"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "const v = d[0] && d[0].id;",
+                  "if (v) pm.collectionVariables.set('branchId', v);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11. Should be refused (403)",
+      "description": "Run these to confirm the permission limits. Each expects 403.",
+      "item": [
+        {
+          "name": "Change lead status (not allowed)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/leads/{{leadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "leads",
+                "{{leadId}}"
+              ]
+            },
+            "description": "Only the assigned Acquisition Manager may change status. Expect 403 lead.status_forbidden.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONTACTED_INTERESTED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a role (not allowed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "roles"
+              ]
+            },
+            "description": "Needs role.create, which Business Head does not have.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test\",\n  \"orgRole\": \"SALES_MANAGER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create an employee (not allowed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hrm/employees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hrm",
+                "employees"
+              ]
+            },
+            "description": "Needs hrm.employee.create.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"X\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve a loan form (not allowed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/loan-forms/{{loanFormId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-forms",
+                "{{loanFormId}}",
+                "approve"
+              ]
+            },
+            "description": "Needs loan_form.approve (Branch and Sales Managers).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"remarks\": \"ok\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send an offer letter (not allowed)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/offer-letters/{{offerId}}/send",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offer-letters",
+                "{{offerId}}",
+                "send"
+              ]
+            },
+            "description": "Needs hrm.offer_letter.send."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open the access manager (not allowed)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/access/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "access",
+                "users"
+              ]
+            },
+            "description": "Admin panel only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

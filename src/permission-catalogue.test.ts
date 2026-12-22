@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   DEFAULT_ORG_ROLE_PERMISSIONS,
+  defaultPermissionsFor,
   LEGACY_PERMISSION_EXPANSION,
   ORG_ROLES,
   PERMISSIONS,
@@ -107,8 +108,7 @@ describe('leave decision policy', () => {
 });
 
 describe('module defaults and contract variant', () => {
-  it('lets Acquisition Managers use the dialer and loan forms, and managers approve loan forms', async () => {
-    const { defaultPermissionsFor } = await import('./shared');
+  it('lets Acquisition Managers use the dialer and loan forms, and managers approve loan forms', () => {
     const acq = defaultPermissionsFor('ACQUISITION_MANAGER', 'INTERNAL');
     assert.ok(acq.includes(PERMISSIONS.DIALER_USE));
     assert.ok(acq.includes(PERMISSIONS.LOAN_FORM_CREATE));
@@ -117,8 +117,7 @@ describe('module defaults and contract variant', () => {
     assert.ok(defaultPermissionsFor('BRANCH_MANAGER', 'INTERNAL').includes(PERMISSIONS.LOAN_FORM_APPROVE));
   });
 
-  it('keeps payroll, payslip and offer-letter access away from Contract acquisition staff', async () => {
-    const { defaultPermissionsFor } = await import('./shared');
+  it('keeps payroll, payslip and offer-letter access away from Contract acquisition staff', () => {
     const contract = defaultPermissionsFor('ACQUISITION_MANAGER', 'CONTRACT');
     for (const key of [
       PERMISSIONS.HRM_PAYROLL_VIEW,
@@ -128,5 +127,24 @@ describe('module defaults and contract variant', () => {
       assert.ok(!contract.includes(key), key);
     }
     assert.ok(contract.includes(PERMISSIONS.LEAD_STATUS_UPDATE));
+  });
+});
+
+describe('my team (app)', () => {
+  it('gives every manager role the team screen but never the Acquisition Manager', () => {
+    for (const role of ['SALES_MANAGER', 'BRANCH_MANAGER', 'AREA_HEAD', 'REGIONAL_HEAD', 'BUSINESS_HEAD'] as const) {
+      const keys = DEFAULT_ORG_ROLE_PERMISSIONS[role] as string[];
+      for (const key of [
+        PERMISSIONS.APP_MODULE_TEAM,
+        PERMISSIONS.TEAM_VIEW,
+        PERMISSIONS.TEAM_PERFORMANCE_VIEW,
+        PERMISSIONS.HRM_EMPLOYEE_VIEW,
+      ]) {
+        assert.ok(keys.includes(key), `${role} lacks ${key}`);
+      }
+    }
+    const acq = DEFAULT_ORG_ROLE_PERMISSIONS.ACQUISITION_MANAGER as string[];
+    assert.ok(!acq.includes(PERMISSIONS.APP_MODULE_TEAM));
+    assert.ok(!acq.includes(PERMISSIONS.TEAM_VIEW));
   });
 });

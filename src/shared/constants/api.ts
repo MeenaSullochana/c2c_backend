@@ -42,6 +42,7 @@ export const API_ROUTES = {
   WEBSITE_REVIEWS_PUBLIC: '/website/reviews/public',
   UPLOADS_IMAGE: '/uploads/image',
   APP_BOOTSTRAP: '/app/bootstrap',
+  APP_TEAM: '/app/team',
   ALERTS: '/alerts',
   LOAN_FORMS: '/loan-forms',
   OFFER_LETTERS: '/offer-letters',

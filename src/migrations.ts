@@ -7,6 +7,7 @@ import {
   defaultPermissionsFor,
   PERMISSIONS,
   ROLE_KEYS,
+  TEAM_APP_PERMISSIONS,
   expandLegacyPermissions,
   normalizeOrgRole,
 } from './shared';
@@ -14,6 +15,7 @@ import {
 const COMPANY_REVIEW_PERMISSIONS = '2026-12-company-review-app-permissions';
 const PERMISSION_CATALOGUE_V1 = '2026-12-permission-catalogue-v1';
 const ACQUISITION_CONTRACT_ROLE = '2026-12-acquisition-contract-role-v1';
+const TEAM_APP_ACCESS = '2026-12-team-app-access-v1';
 
 /** Keys that existed before the detailed catalogue (order of PERMISSIONS: legacy keys come first). */
 const ALL_PERMISSION_KEYS = Object.values(PERMISSIONS) as string[];
@@ -43,6 +45,24 @@ export async function runMigrations(): Promise<void> {
 
   await applyOnce(PERMISSION_CATALOGUE_V1, migrateToPermissionCatalogue);
   await applyOnce(ACQUISITION_CONTRACT_ROLE, migrateAcquisitionContractRole);
+  await applyOnce(TEAM_APP_ACCESS, migrateTeamAppAccess);
+}
+
+/** "My team" in the app for everyone who has people under them (every role except Acquisition). */
+async function migrateTeamAppAccess(): Promise<void> {
+  const managerRoles = ['SALES_MANAGER', 'BRANCH_MANAGER', 'AREA_HEAD', 'REGIONAL_HEAD', 'BUSINESS_HEAD'];
+  await HrmRoleModel.updateMany(
+    { orgRole: { $in: managerRoles } },
+    { $addToSet: { permissions: { $each: TEAM_APP_PERMISSIONS } } },
+  );
+  const employees = await EmployeeModel.find({ orgRole: { $in: managerRoles } })
+    .select('_id')
+    .lean()
+    .exec();
+  await UserModel.updateMany(
+    { employeeId: { $in: employees.map((row) => row._id) } },
+    { $addToSet: { permissions: { $each: TEAM_APP_PERMISSIONS } } },
+  );
 }
 
 /**

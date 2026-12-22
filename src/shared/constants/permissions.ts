@@ -116,6 +116,10 @@ export const PERMISSIONS = {
   APP_MODULE_COMPANY: 'app.module.company',
   APP_MODULE_ALERTS: 'app.module.alerts',
   APP_MODULE_REVIEW: 'app.module.review',
+  APP_MODULE_TEAM: 'app.module.team',
+  // My team (app): see the employees under you. Performance adds leads/calls/attendance figures.
+  TEAM_VIEW: 'team.view',
+  TEAM_PERFORMANCE_VIEW: 'team.performance.view',
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

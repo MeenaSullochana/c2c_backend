@@ -136,6 +136,14 @@ const ALL_APP_MODULES: PermissionKey[] = [
   P.APP_MODULE_REVIEW,
 ];
 
+/** "My team" screen in the app. Acquisition Managers have no one under them, so they never get it. */
+export const TEAM_APP_PERMISSIONS: PermissionKey[] = [
+  P.APP_MODULE_TEAM,
+  P.TEAM_VIEW,
+  P.TEAM_PERFORMANCE_VIEW,
+  P.HRM_EMPLOYEE_VIEW,
+];
+
 /** Manager-level (read/approve/oversee) additions shared by Area, Regional and Business Head. */
 const OVERSIGHT_PERMISSIONS: PermissionKey[] = [
   P.LEAD_ASSIGN,
@@ -154,6 +162,7 @@ const OVERSIGHT_PERMISSIONS: PermissionKey[] = [
   P.ALERT_CREATE,
   P.REPORT_VIEW,
   ...ALL_APP_MODULES,
+  ...TEAM_APP_PERMISSIONS,
 ];
 
 /**
@@ -197,6 +206,7 @@ const ROLE_PERMISSIONS_DETAILED: Record<OrgRole, PermissionKey[]> = {
     P.ALERT_CREATE,
     P.REPORT_VIEW,
     ...ALL_APP_MODULES,
+    ...TEAM_APP_PERMISSIONS,
   ],
   BRANCH_MANAGER: [
     ...OVERSIGHT_PERMISSIONS,

@@ -1,10 +1,9 @@
 import { MigrationModel, UserModel } from './models';
 import { EmployeeModel, HrmRoleModel } from './models-business';
+import { ensureAcquisitionRoleVariants } from './role-variants';
 import {
   APP_BASELINE_PERMISSIONS,
-  CONTRACT_EXCLUDED_PERMISSIONS,
   DEFAULT_ORG_ROLE_PERMISSIONS,
-  defaultPermissionsFor,
   PERMISSIONS,
   ROLE_KEYS,
   TEAM_APP_PERMISSIONS,
@@ -15,6 +14,7 @@ import {
 const COMPANY_REVIEW_PERMISSIONS = '2026-12-company-review-app-permissions';
 const PERMISSION_CATALOGUE_V1 = '2026-12-permission-catalogue-v1';
 const ACQUISITION_CONTRACT_ROLE = '2026-12-acquisition-contract-role-v1';
+const ACQUISITION_ROLE_VARIANTS_V2 = '2026-12-acquisition-role-variants-v2';
 const TEAM_APP_ACCESS = '2026-12-team-app-access-v1';
 
 /** Keys that existed before the detailed catalogue (order of PERMISSIONS: legacy keys come first). */
@@ -46,6 +46,7 @@ export async function runMigrations(): Promise<void> {
   await applyOnce(PERMISSION_CATALOGUE_V1, migrateToPermissionCatalogue);
   await applyOnce(ACQUISITION_CONTRACT_ROLE, migrateAcquisitionContractRole);
   await applyOnce(TEAM_APP_ACCESS, migrateTeamAppAccess);
+  await applyOnce(ACQUISITION_ROLE_VARIANTS_V2, migrateAcquisitionContractRole);
 }
 
 /** "My team" in the app for everyone who has people under them (every role except Acquisition). */
@@ -66,51 +67,13 @@ async function migrateTeamAppAccess(): Promise<void> {
 }
 
 /**
- * Acquisition Managers come in two flavours. Each tenant gets a Contract role (no payroll, payslip
- * or offer-letter access); existing Contract employees move onto it, and the original role
- * becomes the Internal one.
+ * Acquisition Managers come as two separate roles: Internal and Contract (see role-variants.ts).
+ * v1 only reached tenants that existed at the time; v2 repairs tenants seeded afterwards.
  */
 async function migrateAcquisitionContractRole(): Promise<void> {
-  const ACQ = 'ACQUISITION_MANAGER';
-  const tenantIds = await HrmRoleModel.distinct('tenantId', { orgRole: ACQ }).exec();
+  const tenantIds = await HrmRoleModel.distinct('tenantId', { orgRole: 'ACQUISITION_MANAGER' }).exec();
   for (const tenantId of tenantIds) {
-    const base = await HrmRoleModel.findOne({ tenantId, orgRole: ACQ }).sort({ createdAt: 1 }).lean().exec();
-    let contract = await HrmRoleModel.findOne({ tenantId, orgRole: ACQ, employmentType: 'CONTRACT' }).exec();
-    if (!contract) {
-      try {
-        contract = await HrmRoleModel.create({
-          tenantId,
-          name: 'Acquisition Manager - Contract',
-          key: 'acquisition-manager-contract',
-          description: 'Contract Acquisition Manager (no payroll, payslip or offer letter access)',
-          minAge: base?.minAge ?? 18,
-          orgRole: ACQ,
-          permissions: defaultPermissionsFor(ACQ, 'CONTRACT'),
-          employmentType: 'CONTRACT',
-        });
-      } catch (error) {
-        if (!(typeof error === 'object' && error && 'code' in error && error.code === 11000)) throw error;
-        contract = await HrmRoleModel.findOne({ tenantId, key: 'acquisition-manager-contract' }).exec();
-      }
-    }
-    if (!contract) continue;
-
-    const contractEmployees = await EmployeeModel.find({ tenantId, orgRole: ACQ, employmentType: 'CONTRACT' })
-      .select('_id')
-      .lean()
-      .exec();
-    const ids = contractEmployees.map((row) => row._id);
-    if (ids.length > 0) {
-      await EmployeeModel.updateMany({ _id: { $in: ids } }, { $set: { roleId: contract._id } });
-      await UserModel.updateMany(
-        { tenantId, employeeId: { $in: ids } },
-        { $pull: { permissions: { $in: CONTRACT_EXCLUDED_PERMISSIONS } } },
-      );
-    }
-    await HrmRoleModel.updateMany(
-      { tenantId, orgRole: ACQ, _id: { $ne: contract._id }, employmentType: { $in: [null, 'ANY'] } },
-      { $set: { employmentType: 'INTERNAL' } },
-    );
+    await ensureAcquisitionRoleVariants(tenantId);
   }
 }
 

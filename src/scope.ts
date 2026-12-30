@@ -168,10 +168,9 @@ export async function buildEmployeeAccessFilter(req: Request): Promise<{
 
 export async function assertEmployeeInAccess(req: Request, employeeId: string) {
   const { filter, tenantId } = await buildEmployeeAccessFilter(req);
+  // `$and` keeps the scope's own `_id` condition (TEAM / SELF) intact.
   const row = await EmployeeModel.findOne({
-    ...filter,
-    _id: parseObjectId(employeeId, 'employeeId'),
-    tenantId,
+    $and: [filter, { _id: parseObjectId(employeeId, 'employeeId'), tenantId }],
   })
     .select('_id')
     .lean()
@@ -179,6 +178,16 @@ export async function assertEmployeeInAccess(req: Request, employeeId: string) {
   if (!row) {
     throw new ApiException(403, 'hrm.employee_out_of_scope');
   }
+}
+
+/** Narrows a scoped filter by one more condition without replacing the scope's own condition. */
+export function narrowFilter(filter: Record<string, unknown>, field: string, value: unknown): void {
+  if (filter[field] === undefined) {
+    filter[field] = value;
+    return;
+  }
+  const existing = Array.isArray(filter.$and) ? (filter.$and as unknown[]) : [];
+  filter.$and = [...existing, { [field]: value }];
 }
 
 export function applyLeadAccessFilter(

@@ -268,6 +268,14 @@ export function defaultPermissionsFor(
 }
 
 /**
+ * Only Acquisition Managers come in Internal (MZ) and Contract (MC) variants, and each variant is
+ * its own role with its own permissions. Every other level is internal staff.
+ */
+export function allowedRoleEmploymentTypes(orgRole: string): RoleEmploymentType[] {
+  return orgRole === 'ACQUISITION_MANAGER' ? ['INTERNAL', 'CONTRACT'] : ['ANY', 'INTERNAL'];
+}
+
+/**
  * Old coarse keys that were split into detailed ones. Anyone holding the old key keeps the
  * behaviour they had (backward compatibility); the new keys let a Superadmin tighten it later.
  */

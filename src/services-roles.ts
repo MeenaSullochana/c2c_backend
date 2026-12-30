@@ -10,6 +10,7 @@ import {
   PERMISSIONS,
   ORG_ROLES,
   ROLE_EMPLOYMENT_TYPES,
+  allowedRoleEmploymentTypes,
   defaultPermissionsFor,
   isSuperAdmin,
   normalizeOrgRole,
@@ -26,7 +27,7 @@ const roleBody = z.object({
   minAge: z.coerce.number().int().min(16).max(80).optional().default(18),
   orgRole: z.enum(ORG_ROLES as unknown as [string, ...string[]]),
   permissions: z.array(z.string()).max(300).default([]),
-  employmentType: z.enum(ROLE_EMPLOYMENT_TYPES).optional().default('ANY'),
+  employmentType: z.enum(ROLE_EMPLOYMENT_TYPES).optional(),
   branchIds: z.array(z.string().min(1)).max(500).optional().default([]),
 });
 
@@ -89,11 +90,13 @@ export async function createRole(req: Request) {
     throw new ApiException(400, 'validation.failed');
   }
   const tenantId = tenantObjectId(req);
+  const employmentType = parsed.data.employmentType ?? allowedRoleEmploymentTypes(normalized)[0];
+  assertEmploymentType(normalized, employmentType);
   let permissions = cleanPermissions(req, parsed.data.permissions);
   if (permissions.length === 0) {
     permissions = cleanPermissions(
       req,
-      defaultPermissionsFor(normalized, parsed.data.employmentType === 'CONTRACT' ? 'CONTRACT' : 'INTERNAL'),
+      defaultPermissionsFor(normalized, employmentType === 'CONTRACT' ? 'CONTRACT' : 'INTERNAL'),
     );
   }
   const branchIds = await resolveBranchIds(tenantId, parsed.data.branchIds);
@@ -106,7 +109,7 @@ export async function createRole(req: Request) {
       minAge: parsed.data.minAge,
       orgRole: normalized,
       permissions,
-      employmentType: parsed.data.employmentType,
+      employmentType,
       branchIds,
     });
     await writeAudit(req, 'role.create', 'role', { roleId: String(row._id), key: row.key });
@@ -152,6 +155,9 @@ export async function updateRole(req: Request) {
       if (mismatch) throw new ApiException(409, 'hrm.role_in_use');
     }
     row.employmentType = parsed.data.employmentType as RoleEmploymentType;
+  }
+  if (parsed.data.orgRole || parsed.data.employmentType) {
+    assertEmploymentType(row.orgRole, row.employmentType ?? 'ANY');
   }
   if (parsed.data.branchIds) {
     const branchIds = await resolveBranchIds(tenantId, parsed.data.branchIds);
@@ -250,6 +256,13 @@ function serializeRole(
     branchIds: (row.branchIds ?? []).map((id) => String(id)),
     employeeCount,
   };
+}
+
+/** Acquisition roles must be Internal or Contract; Contract exists only for Acquisition. */
+function assertEmploymentType(orgRole: string, employmentType: string) {
+  if (!allowedRoleEmploymentTypes(orgRole).includes(employmentType as RoleEmploymentType)) {
+    throw new ApiException(400, 'hrm.role_employment_invalid');
+  }
 }
 
 function slugKey(value: string) {

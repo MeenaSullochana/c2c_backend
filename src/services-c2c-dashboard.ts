@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { BranchModel, CityModel, EmployeeModel, LeadModel, StateModel } from './models-business';
-import { applyLeadAccessFilter, parseObjectId, resolveLeadAccess, tenantObjectId } from './scope';
+import { applyLeadAccessFilter, narrowFilter, parseObjectId, resolveLeadAccess, tenantObjectId } from './scope';
 import { CALLED_STATUSES, CONNECTED_STATUSES, LEAD_STATUS_LABELS } from './shared';
 
 function pct(part: number, total: number) {
@@ -20,9 +20,9 @@ export async function getC2cDashboard(req: Request) {
   if (req.query.bdoCode) filter.bdoCode = String(req.query.bdoCode);
   if (req.query.status) filter.status = String(req.query.status);
   if (req.query.countryId) filter.countryId = parseObjectId(String(req.query.countryId), 'countryId');
-  if (req.query.stateId) filter.stateId = parseObjectId(String(req.query.stateId), 'stateId');
-  if (req.query.cityId) filter.cityId = parseObjectId(String(req.query.cityId), 'cityId');
-  if (req.query.branchId) filter.branchId = parseObjectId(String(req.query.branchId), 'branchId');
+  for (const key of ['stateId', 'cityId', 'branchId'] as const) {
+    if (req.query[key]) narrowFilter(filter, key, parseObjectId(String(req.query[key]), key));
+  }
   if (req.query.from || req.query.to) {
     const createdAt: Record<string, Date> = {};
     if (req.query.from) createdAt.$gte = new Date(String(req.query.from));
@@ -36,7 +36,7 @@ export async function getC2cDashboard(req: Request) {
     filter.createdAt = createdAt;
   }
 
-  const andClauses: Record<string, unknown>[] = [];
+  const andClauses: Record<string, unknown>[] = Array.isArray(filter.$and) ? [...filter.$and] : [];
 
   if (req.query.salesManagerId) {
     const salesManagerId = parseObjectId(String(req.query.salesManagerId), 'salesManagerId');

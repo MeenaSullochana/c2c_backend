@@ -10,6 +10,7 @@ import {
   type OrgRole,
 } from './shared';
 import { connectDb } from './db';
+import { ensureAcquisitionRoleVariants } from './role-variants';
 import { AuditLogModel, RefreshTokenModel, TenantModel, UserModel } from './models';
 import {
   AnnouncementModel,
@@ -599,6 +600,9 @@ async function main() {
       );
     }
   }
+
+  await ensureAcquisitionRoleVariants(tenant._id);
+  console.log('  roles ACQUISITION_MANAGER · Internal + Contract (separate permissions)');
 
   console.log('');
   console.log('Fresh multi-branch demo seed complete.');

@@ -7,6 +7,7 @@ import {
   ORG_ROLES,
   PERMISSIONS,
   ROLE_KEYS,
+  allowedRoleEmploymentTypes,
   canChangeLeadStatus,
   canDecideLeave,
   expandLegacyPermissions,
@@ -127,6 +128,19 @@ describe('module defaults and contract variant', () => {
       assert.ok(!contract.includes(key), key);
     }
     assert.ok(contract.includes(PERMISSIONS.LEAD_STATUS_UPDATE));
+  });
+});
+
+describe('acquisition internal / contract roles', () => {
+  it('acquisition roles are Internal or Contract, never shared', () => {
+    assert.deepEqual(allowedRoleEmploymentTypes('ACQUISITION_MANAGER'), ['INTERNAL', 'CONTRACT']);
+  });
+
+  it('contract-only roles exist only for acquisition', () => {
+    for (const orgRole of ORG_ROLES) {
+      if (orgRole === 'ACQUISITION_MANAGER') continue;
+      assert.ok(!allowedRoleEmploymentTypes(orgRole).includes('CONTRACT'), orgRole);
+    }
   });
 });
 

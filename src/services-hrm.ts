@@ -16,6 +16,7 @@ import {
   buildEmployeeAccessFilter,
   dateKey,
   namedId,
+  narrowFilter,
   parseObjectId,
   tenantObjectId,
 } from './scope';
@@ -94,7 +95,7 @@ export async function createDesignation(req: Request) {
 export async function listEmployees(req: Request) {
   const { tenantId, filter } = await buildEmployeeAccessFilter(req);
   if (req.query.branchId) {
-    filter.branchId = parseObjectId(String(req.query.branchId), 'branchId');
+    narrowFilter(filter, 'branchId', parseObjectId(String(req.query.branchId), 'branchId'));
   }
   if (req.query.orgRole) {
     filter.orgRole = String(req.query.orgRole);

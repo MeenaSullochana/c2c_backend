@@ -11,7 +11,8 @@
     "start": "node dist/server.js",
     "seed": "tsx src/seed.ts",
     "db:local": "tsx scripts/local-mongo.mts",
-    "test": "tsx --test src/company-rows.test.ts src/permissions.test.ts src/permission-catalogue.test.ts"
+    "test": "tsx --test src/company-rows.test.ts src/permissions.test.ts src/permission-catalogue.test.ts src/team-hierarchy.test.ts",
+    "postman:roles": "tsx scripts/generate-role-postman.ts"
   },
   "dependencies": {
     "@types/bcryptjs": "^2.4.6",

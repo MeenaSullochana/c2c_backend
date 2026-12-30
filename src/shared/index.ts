@@ -46,6 +46,7 @@ export {
   ROLE_EMPLOYMENT_TYPES,
   CONTRACT_EXCLUDED_PERMISSIONS,
   TEAM_APP_PERMISSIONS,
+  allowedRoleEmploymentTypes,
   defaultPermissionsFor,
   type EmploymentType,
   type RoleEmploymentType,

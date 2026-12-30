@@ -13,7 +13,7 @@ import {
   LeadModel,
   StateModel,
 } from './models-business';
-import { applyLeadAccessFilter, namedId, parseObjectId, resolveLeadAccess, tenantObjectId } from './scope';
+import { applyLeadAccessFilter, namedId, narrowFilter, parseObjectId, resolveLeadAccess, tenantObjectId } from './scope';
 import mongoose from 'mongoose';
 import {
   CALLED_STATUSES,
@@ -79,14 +79,18 @@ export async function listLeads(req: Request) {
   const access = await resolveLeadAccess(req);
   const filter: Record<string, unknown> = applyLeadAccessFilter({ tenantId }, access);
   if (req.query.countryId) filter.countryId = parseObjectId(String(req.query.countryId), 'countryId');
-  if (req.query.stateId) filter.stateId = parseObjectId(String(req.query.stateId), 'stateId');
-  if (req.query.cityId) filter.cityId = parseObjectId(String(req.query.cityId), 'cityId');
-  if (req.query.branchId) filter.branchId = parseObjectId(String(req.query.branchId), 'branchId');
+  for (const key of ['stateId', 'cityId', 'branchId'] as const) {
+    if (req.query[key]) narrowFilter(filter, key, parseObjectId(String(req.query[key]), key));
+  }
   if (req.query.status) filter.status = String(req.query.status);
   if (req.query.campaignName) filter.campaignName = String(req.query.campaignName);
   if (req.query.loanType) filter.loanType = String(req.query.loanType);
   if (req.query.assignedEmployeeId) {
-    filter.assignedEmployeeId = parseObjectId(String(req.query.assignedEmployeeId), 'assignedEmployeeId');
+    narrowFilter(
+      filter,
+      'assignedEmployeeId',
+      parseObjectId(String(req.query.assignedEmployeeId), 'assignedEmployeeId'),
+    );
   }
   if (req.query.q) {
     const q = String(req.query.q).trim();
